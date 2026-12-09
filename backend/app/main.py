@@ -28,6 +28,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.JWT_SECRET_KEY in {
+        "repomind-insecure-dev-secret-change-me",
+        "replace-with-a-random-secure-secret-key-32-chars-minimum",
+    }:
+        logger.warning(
+            "JWT_SECRET_KEY is using a placeholder/dev value. "
+            "Set a strong random JWT_SECRET_KEY before exposing RepoMind in production."
+        )
+
     # Ensure tables and safe migrations/FTS5 are initialized on startup
     try:
         Base.metadata.create_all(bind=engine)

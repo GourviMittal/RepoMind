@@ -27,7 +27,7 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=${DATABASE_URL:-sqlite:///./repomind.db}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/repomind.db}
       - OLLAMA_BASE_URL=${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
@@ -68,7 +68,7 @@ services:
       - VECTOR_PASS3_LEASE_TTL_SECONDS=${VECTOR_PASS3_LEASE_TTL_SECONDS:-300.0}
     volumes:
       - ./backend:/app/backend
-      - ./repomind.db:/app/repomind.db
+      - ./data:/app/data
       - ./backups:/app/backups
       - fastembed_cache:/app/.cache/fastembed
     mem_limit: 1536m
@@ -86,6 +86,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: dev
     container_name: repomind-frontend
     restart: unless-stopped
     ports:

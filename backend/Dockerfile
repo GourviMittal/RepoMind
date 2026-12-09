@@ -16,8 +16,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt && pip check
 
-# Create persistent cache & backup mount points cleanly
-RUN mkdir -p /app/.cache/fastembed /app/backups
+# Create persistent cache, data & backup mount points cleanly
+RUN mkdir -p /app/.cache/fastembed /app/backups /app/data
 ENV FASTEMBED_CACHE_PATH=/app/.cache/fastembed
 
 # Copy backend application source
@@ -25,5 +25,8 @@ COPY backend/ /app/backend/
 
 EXPOSE 8000
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:${PORT:-8000}/health || exit 1
+
 # Production single-worker Uvicorn without auto-reload (preserves in-process telemetry & bounded ONNX RAM)
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--app-dir", "backend"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --app-dir backend --proxy-headers --forwarded-allow-ips='*'"]

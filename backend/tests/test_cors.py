@@ -63,3 +63,24 @@ def test_cors_methods_and_headers_allowed(test_client):
     assert response.headers.get("access-control-allow-credentials") == "true"
     allow_methods = response.headers.get("access-control-allow-methods", "")
     assert "POST" in allow_methods or "*" in allow_methods
+
+
+def test_settings_accepts_comma_separated_cors_and_normalizes_postgres_url():
+    """Verifies production env var parsing for CORS_ORIGINS and managed Postgres URLs."""
+    from app.config import Settings
+
+    s = Settings(
+        _env_file=None,
+        CORS_ORIGINS="https://app.repomind.dev, https://admin.repomind.dev",
+        DATABASE_URL="postgres://user:pass@db.example.com:5432/repomind",
+    )
+    assert s.CORS_ORIGINS == ["https://app.repomind.dev", "https://admin.repomind.dev"]
+    assert s.DATABASE_URL == "postgresql+psycopg://user:pass@db.example.com:5432/repomind"
+
+    s2 = Settings(
+        _env_file=None,
+        CORS_ORIGINS='["https://single.example.com"]',
+        DATABASE_URL="postgresql://user:pass@db.example.com:5432/repomind",
+    )
+    assert s2.CORS_ORIGINS == ["https://single.example.com"]
+    assert s2.DATABASE_URL == "postgresql+psycopg://user:pass@db.example.com:5432/repomind"
