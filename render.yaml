@@ -2,6 +2,7 @@ services:
   - type: web
     name: repomind-backend
     runtime: docker
+    plan: free
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /health
@@ -32,6 +33,7 @@ services:
   - type: web
     name: repomind-frontend
     runtime: docker
+    plan: free
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: ./frontend
     healthCheckPath: /
@@ -41,5 +43,6 @@ services:
 
 databases:
   - name: repomind-db
+    plan: free
     databaseName: repomind
     user: repomind
