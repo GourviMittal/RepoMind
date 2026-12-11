@@ -473,8 +473,8 @@ export const ComponentInspectorPanel: React.FC<ComponentInspectorPanelProps> = (
                 className="arch-select-sm"
               >
                 <option value="auto">Auto Engine</option>
-                <option value="gemini">Cloud Engine</option>
-                <option value="ollama">Local Engine</option>
+                <option value="gemini">Smart AI (Cloud)</option>
+                <option value="ollama">Local Model</option>
               </select>
               {conversation && conversation.messages.length > 0 && (
                 <button className="arch-mini-btn" onClick={handleClearChat} title="Clear component conversation">

@@ -150,8 +150,8 @@ export const CustomDiagramModal: React.FC<CustomDiagramModalProps> = ({
                 className="arch-select"
               >
                 <option value="auto">Auto (Recommended)</option>
-                <option value="gemini">Cloud Engine</option>
-                <option value="ollama">Local Engine</option>
+                <option value="gemini">Smart AI (Cloud)</option>
+                <option value="ollama">Local Model</option>
               </select>
             </div>
           </div>

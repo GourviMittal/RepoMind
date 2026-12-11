@@ -114,7 +114,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
             <div
               style={{
                 width: `${openRatio}%`,
-                background: "#E19B38",
+                background: "var(--dark-pill)",
                 transition: "width 0.4s ease",
               }}
               title={`${openIssues} open issues`}
@@ -122,7 +122,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
             <div
               style={{
                 width: `${100 - openRatio}%`,
-                background: "#1F8A5B",
+                background: "var(--accent-muted)",
                 transition: "width 0.4s ease",
               }}
               title={`${closedIssues} closed issues`}

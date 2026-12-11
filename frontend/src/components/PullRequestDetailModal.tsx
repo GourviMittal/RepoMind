@@ -251,17 +251,17 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
     let color = "#E8DFDB";
 
     if (line.startsWith("+") && !line.startsWith("+++")) {
-      color = "#34d399";
-      bg = "rgba(16, 185, 129, 0.15)";
+      color = "#FAF6F4";
+      bg = "rgba(250, 246, 244, 0.14)";
     } else if (line.startsWith("-") && !line.startsWith("---")) {
-      color = "#f87171";
-      bg = "rgba(239, 68, 68, 0.15)";
+      color = "#B19991";
+      bg = "rgba(177, 153, 145, 0.1)";
     } else if (line.startsWith("@@")) {
-      color = "#60a5fa";
-      bg = "rgba(59, 130, 246, 0.12)";
+      color = "#D3C2BA";
+      bg = "rgba(211, 194, 186, 0.14)";
     } else if (line.startsWith("---") || line.startsWith("+++")) {
-      color = "#a78bfa";
-      bg = "rgba(139, 92, 246, 0.1)";
+      color = "#D3C2BA";
+      bg = "rgba(211, 194, 186, 0.08)";
     }
 
     return (
@@ -294,7 +294,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
             display: "grid",
             gridTemplateColumns: "1fr 1fr",
             borderBottom: "1px solid var(--border-color)",
-            backgroundColor: "rgba(17, 24, 39, 0.75)",
+            backgroundColor: "#2A1C17",
             fontSize: "0.78rem",
             fontWeight: 600,
             textTransform: "uppercase",
@@ -304,7 +304,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
           <div
             style={{
               padding: "6px 12px",
-              color: "#f87171",
+              color: "#D3C2BA",
               borderRight: "1px solid var(--border-color)",
               display: "flex",
               alignItems: "center",
@@ -316,17 +316,17 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                 width: "8px",
                 height: "8px",
                 borderRadius: "50%",
-                backgroundColor: "#ef4444",
+                backgroundColor: "#B19991",
                 display: "inline-block",
               }}
             />
-            <span>Before Pushing (Original / Base)</span>
+            <span>Before (Original)</span>
           </div>
 
           <div
             style={{
               padding: "6px 12px",
-              color: "#34d399",
+              color: "#FAF6F4",
               display: "flex",
               alignItems: "center",
               gap: "0.4rem",
@@ -337,11 +337,11 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                 width: "8px",
                 height: "8px",
                 borderRadius: "50%",
-                backgroundColor: "#10b981",
+                backgroundColor: "#FAF6F4",
                 display: "inline-block",
               }}
             />
-            <span>After Pushing (Modified / PR Changes)</span>
+            <span>After (Updated)</span>
           </div>
         </div>
 
@@ -354,10 +354,10 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                   key={rIdx}
                   style={{
                     padding: "3px 12px",
-                    backgroundColor: "rgba(59, 130, 246, 0.12)",
-                    color: "#93c5fd",
-                    borderTop: "1px solid rgba(59, 130, 246, 0.2)",
-                    borderBottom: "1px solid rgba(59, 130, 246, 0.2)",
+                    backgroundColor: "rgba(211, 194, 186, 0.14)",
+                    color: "#D3C2BA",
+                    borderTop: "1px solid rgba(211, 194, 186, 0.2)",
+                    borderBottom: "1px solid rgba(211, 194, 186, 0.2)",
                     fontSize: "0.78rem",
                   }}
                 >
@@ -386,11 +386,11 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                   style={{
                     display: "flex",
                     backgroundColor: isLeftDel
-                      ? "rgba(239, 68, 68, 0.18)"
+                      ? "rgba(177, 153, 145, 0.12)"
                       : left?.type === "empty"
                       ? "rgba(0, 0, 0, 0.15)"
                       : "transparent",
-                    color: isLeftDel ? "#fca5a5" : "#E8DFDB",
+                    color: isLeftDel ? "#D3C2BA" : "#E8DFDB",
                     borderRight: "1px solid var(--border-color)",
                     overflow: "hidden",
                   }}
@@ -415,7 +415,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                       flexShrink: 0,
                       textAlign: "center",
                       userSelect: "none",
-                      color: isLeftDel ? "#ef4444" : "transparent",
+                      color: isLeftDel ? "#B19991" : "transparent",
                       fontWeight: 700,
                     }}
                   >
@@ -438,11 +438,11 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                   style={{
                     display: "flex",
                     backgroundColor: isRightAdd
-                      ? "rgba(16, 185, 129, 0.18)"
+                      ? "rgba(250, 246, 244, 0.14)"
                       : right?.type === "empty"
                       ? "rgba(0, 0, 0, 0.15)"
                       : "transparent",
-                    color: isRightAdd ? "#6ee7b7" : "#E8DFDB",
+                    color: isRightAdd ? "#FAF6F4" : "#E8DFDB",
                     overflow: "hidden",
                   }}
                 >
@@ -466,7 +466,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                       flexShrink: 0,
                       textAlign: "center",
                       userSelect: "none",
-                      color: isRightAdd ? "#10b981" : "transparent",
+                      color: isRightAdd ? "#FAF6F4" : "transparent",
                       fontWeight: 700,
                     }}
                   >
@@ -496,12 +496,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
       case "added":
         return (
           <span
-            className="badge"
-            style={{
-              backgroundColor: "rgba(16, 185, 129, 0.15)",
-              color: "#34d399",
-              border: "1px solid rgba(16, 185, 129, 0.3)",
-            }}
+            className="badge badge-open"
           >
             ADDED
           </span>
@@ -509,12 +504,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
       case "removed":
         return (
           <span
-            className="badge"
-            style={{
-              backgroundColor: "rgba(239, 68, 68, 0.15)",
-              color: "#f87171",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
-            }}
+            className="badge badge-closed"
           >
             REMOVED
           </span>
@@ -522,12 +512,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
       case "renamed":
         return (
           <span
-            className="badge"
-            style={{
-              backgroundColor: "rgba(245, 158, 11, 0.15)",
-              color: "#fbbf24",
-              border: "1px solid rgba(245, 158, 11, 0.3)",
-            }}
+            className="badge badge-warning"
           >
             RENAMED
           </span>
@@ -535,12 +520,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
       default:
         return (
           <span
-            className="badge"
-            style={{
-              backgroundColor: "rgba(59, 130, 246, 0.15)",
-              color: "#60a5fa",
-              border: "1px solid rgba(59, 130, 246, 0.3)",
-            }}
+            className="badge badge-label"
           >
             MODIFIED
           </span>
@@ -619,8 +599,8 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                     marginLeft: "0.5rem",
                   }}
                 >
-                  <strong style={{ color: "#34d399" }}>+{changes.total_additions}</strong>{" "}
-                  <strong style={{ color: "#f87171" }}>-{changes.total_deletions}</strong> in{" "}
+                  <strong style={{ color: "var(--success-text)" }}>+{changes.total_additions}</strong>{" "}
+                  <strong style={{ color: "var(--text-muted)" }}>-{changes.total_deletions}</strong> in{" "}
                   {changes.total_files_changed} file{changes.total_files_changed === 1 ? "" : "s"}
                 </span>
               )}
@@ -660,7 +640,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
               onClick={() => setActiveTab("diffs")}
             >
               <Columns size={15} />
-              <span>Side-by-Side Diffs</span>
+              <span>File Changes (Side-by-Side)</span>
               <span
                 className="badge badge-label"
                 style={{
@@ -668,8 +648,9 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                   fontSize: "0.7rem",
                   backgroundColor:
                     activeTab === "diffs"
-                      ? "rgba(168, 85, 247, 0.2)"
+                      ? "rgba(255, 255, 255, 0.2)"
                       : "var(--bg-card)",
+                  color: activeTab === "diffs" ? "#FFFFFF" : "var(--text-secondary)",
                 }}
               >
                 {changes ? changes.total_files_changed : "..."}
@@ -681,13 +662,11 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
               onClick={() => setActiveTab("overview")}
             >
               <GitPullRequest size={15} />
-              <span>Overview & Resolved Issues</span>
+              <span>Summary &amp; Solved Issues</span>
               {resolvedIssues.length > 0 && (
                 <span
-                  className="badge"
+                  className="badge badge-open"
                   style={{
-                    backgroundColor: "rgba(16, 185, 129, 0.2)",
-                    color: "#34d399",
                     fontSize: "0.7rem",
                     marginLeft: "0.35rem",
                   }}
@@ -702,7 +681,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
               onClick={() => setActiveTab("commits")}
             >
               <GitCommit size={15} />
-              <span>Commits</span>
+              <span>History</span>
               <span
                 className="badge badge-label"
                 style={{
@@ -710,8 +689,9 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                   fontSize: "0.7rem",
                   backgroundColor:
                     activeTab === "commits"
-                      ? "rgba(59, 130, 246, 0.2)"
+                      ? "rgba(255, 255, 255, 0.2)"
                       : "var(--bg-card)",
+                  color: activeTab === "commits" ? "#FFFFFF" : "var(--text-secondary)",
                 }}
               >
                 {changes ? changes.total_commits : "..."}
@@ -898,11 +878,11 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                     </span>
 
                     <div style={{ display: "flex", gap: "0.75rem" }}>
-                      <span style={{ color: "#34d399", fontWeight: 600 }}>
-                        +{changes.total_additions} lines
+                      <span style={{ color: "var(--success-text)", fontWeight: 600 }}>
+                        +{changes.total_additions} lines added
                       </span>
-                      <span style={{ color: "#f87171", fontWeight: 600 }}>
-                        -{changes.total_deletions} lines
+                      <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>
+                        -{changes.total_deletions} lines removed
                       </span>
                     </div>
                   </div>
@@ -963,8 +943,8 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
 
                             <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                               <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                                <strong style={{ color: "#34d399" }}>+{file.additions}</strong>{" "}
-                                <strong style={{ color: "#f87171" }}>-{file.deletions}</strong>
+                                <strong style={{ color: "var(--success-text)" }}>+{file.additions}</strong>{" "}
+                                <strong style={{ color: "var(--text-muted)" }}>-{file.deletions}</strong>
                               </span>
 
                               {file.raw_url && (
@@ -1090,10 +1070,8 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
                           <span
-                            className="badge badge-label"
+                            className="badge badge-open"
                             style={{
-                              backgroundColor: "rgba(16, 185, 129, 0.2)",
-                              color: "#34d399",
                               fontFamily: "var(--font-mono)",
                             }}
                           >
@@ -1120,8 +1098,6 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                               disabled={openingIssueNum === ri.issue_number}
                               style={{
                                 fontSize: "0.75rem",
-                                color: "#93c5fd",
-                                borderColor: "rgba(59, 130, 246, 0.4)",
                               }}
                             >
                               {openingIssueNum === ri.issue_number ? (
@@ -1129,7 +1105,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                               ) : (
                                 <Wrench size={12} />
                               )}
-                              <span>Inspect Issue & Solution</span>
+                              <span>Explain &amp; Suggest Fix</span>
                             </button>
                           )}
 
@@ -1192,9 +1168,9 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
 
                 {pr.merged_at && (
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                    <GitMerge size={15} color="#c084fc" />
+                    <GitMerge size={15} color="var(--accent-primary-hover)" />
                     <span>Merged:</span>
-                    <span style={{ color: "#c084fc", fontWeight: 500 }}>
+                    <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>
                       {new Date(pr.merged_at).toLocaleDateString()}
                     </span>
                   </div>
@@ -1246,7 +1222,7 @@ export const PullRequestDetailModal: React.FC<PullRequestDetailModalProps> = ({
                 )}
 
                 <button className="btn btn-secondary btn-sm" onClick={handleCopyLink}>
-                  {copiedLink ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
+                  {copiedLink ? <Check size={14} color="var(--success)" /> : <Copy size={14} />}
                   <span>{copiedLink ? "Copied!" : "Copy PR URL"}</span>
                 </button>
               </div>

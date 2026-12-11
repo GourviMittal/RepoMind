@@ -9,6 +9,8 @@ import {
 } from "../api";
 import { Issue, IssueAnalysis, PaginatedIssues, Repository } from "../types";
 import {
+  formatCategoryLabel,
+  formatPriorityLabel,
   formatProviderSummary,
   getArtifactProviderBadges,
   getFallbackBadgeInfo,
@@ -47,10 +49,10 @@ import {
 } from "lucide-react";
 
 const INLINE_DIAGNOSIS_STAGES = [
-  { id: 1, label: "Understanding Issue Context & Failure Signals", desc: "Extracting problem summary, error types, and stack trace frames" },
-  { id: 2, label: "Retrieving Grounded Code Evidence", desc: "Hybrid semantic & FTS5 search across indexed repository files" },
-  { id: 3, label: "Investigating Root Cause & Verifying Citations", desc: "Pinpointing failure mechanism and validating repository citations" },
-  { id: 4, label: "Synthesizing Solution Plan, Patch & Tests", desc: "Formulating minimal fix, unified diff patch, and verification tests" },
+  { id: 1, label: "Reading the Issue Clearly", desc: "Understanding what is happening and pulling out key error clues" },
+  { id: 2, label: "Checking Relevant Project Files", desc: "Searching the codebase to find the exact files involved" },
+  { id: 3, label: "Verifying the Cause", desc: "Checking how the code behaves around the reported problem" },
+  { id: 4, label: "Preparing Explanation & Suggested Fix", desc: "Writing clear next steps and drafting a safe code change if needed" },
 ];
 
 interface IssueExplorerProps {
@@ -297,7 +299,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
       case "P1_HIGH":
         return { backgroundColor: "var(--warning-bg)", color: "var(--warning-text)", borderColor: "var(--warning-border)" };
       case "P2_MEDIUM":
-        return { backgroundColor: "var(--accent-soft)", color: "#9A5F0D", borderColor: "rgba(225, 155, 56, 0.35)" };
+        return { backgroundColor: "var(--accent-soft)", color: "var(--text-primary)", borderColor: "var(--border-accent)" };
       default:
         return { backgroundColor: "#F4ECE9", color: "var(--text-secondary)", borderColor: "var(--border-subtle)" };
     }
@@ -312,10 +314,10 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
             fontSize: "0.68rem",
             padding: "2px 8px",
           }}
-          title={label ? `${label}: Inferred through AI semantic reasoning` : "Inferred through AI semantic reasoning"}
+          title={label ? `${label}: Suggested by AI analysis` : "Suggested by AI analysis"}
         >
           <Sparkles size={10} />
-          AI Inferred
+          AI Summary
         </span>
       );
     }
@@ -327,9 +329,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
             fontSize: "0.68rem",
             padding: "2px 8px",
           }}
-          title={label ? `${label}: Derived from automated static code analysis` : "Derived from automated static code analysis"}
+          title={label ? `${label}: Determined from automated project checks` : "Determined from automated project checks"}
         >
-          Static Analysis
+          Auto Check
         </span>
       );
     }
@@ -358,10 +360,10 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
         <span
           className="badge badge-open"
           style={{ fontSize: "0.7rem" }}
-          title="Triage generated via multi-stage AI reasoning"
+          title="Explained using full AI project analysis"
         >
           <Sparkles size={10} />
-          AI Analysis
+          AI Verified
         </span>
       );
     }
@@ -370,9 +372,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
         <span
           className="badge badge-warning"
           style={{ fontSize: "0.7rem" }}
-          title="Hybrid result combining AI reasoning and static code analysis"
+          title="Combined AI explanation and automated project checks"
         >
-          Hybrid Analysis
+          Guided Analysis
         </span>
       );
     }
@@ -381,9 +383,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
         <span
           className="badge badge-label"
           style={{ fontSize: "0.7rem" }}
-          title="Result generated via automated static code heuristics"
+          title="Generated using automated project checks"
         >
-          Static Analysis
+          Auto Check
         </span>
       );
     }
@@ -395,21 +397,21 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
   };
 
   const renderDiffLine = (line: string, idx: number) => {
-    let color = "#cbd5e1";
+    let color = "#E8DFDB";
     let bg = "transparent";
 
     if (line.startsWith("+") && !line.startsWith("+++")) {
-      color = "#6ee7b7";
-      bg = "rgba(16, 185, 129, 0.14)";
+      color = "#FAF6F4";
+      bg = "rgba(250, 246, 244, 0.14)";
     } else if (line.startsWith("-") && !line.startsWith("---")) {
-      color = "#fca5a5";
-      bg = "rgba(239, 68, 68, 0.14)";
+      color = "#B19991";
+      bg = "rgba(177, 153, 145, 0.1)";
     } else if (line.startsWith("@@")) {
-      color = "#93c5fd";
-      bg = "rgba(59, 130, 246, 0.12)";
+      color = "#D3C2BA";
+      bg = "rgba(211, 194, 186, 0.14)";
     } else if (line.startsWith("---") || line.startsWith("+++")) {
-      color = "#c084fc";
-      bg = "rgba(168, 85, 247, 0.12)";
+      color = "#D3C2BA";
+      bg = "rgba(211, 194, 186, 0.08)";
     }
 
     return (
@@ -587,7 +589,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
               )}
 
               <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                <Star size={13} color="#E19B38" fill="#E19B38" />
+                <Star size={13} color="var(--accent-primary)" fill="var(--accent-primary)" />
                 {repository.stargazers_count.toLocaleString()}
               </span>
 
@@ -658,7 +660,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                 width: "100%",
                 height: "6px",
                 borderRadius: "3px",
-                backgroundColor: "rgba(239, 68, 68, 0.3)",
+                backgroundColor: "var(--bg-muted-beige)",
                 overflow: "hidden",
                 display: "flex",
               }}
@@ -667,7 +669,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                 style={{
                   width: `${openPercent}%`,
                   height: "100%",
-                  backgroundColor: "#10b981",
+                  backgroundColor: "var(--dark-pill)",
                   transition: "width 0.3s ease",
                 }}
               />
@@ -807,8 +809,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                       style={{
                         background: "none",
                         border: "none",
-                        color: "#818cf8",
+                        color: "var(--accent-primary-hover)",
                         fontSize: "0.725rem",
+                        fontWeight: 600,
                         cursor: "pointer",
                       }}
                     >
@@ -1092,8 +1095,8 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                           className="card"
                           style={{
                             padding: "1rem",
-                            backgroundColor: "#FFF7EA",
-                            border: "1px solid rgba(225, 155, 56, 0.35)",
+                            backgroundColor: "#F4ECE9",
+                            border: "1px solid var(--border-accent)",
                             marginBottom: "1rem",
                           }}
                         >
@@ -1162,13 +1165,13 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                       {inlineAnalysis?.extracted_stack_trace && (
                         <div style={{ marginBottom: "1rem" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.35rem" }}>
-                            <Terminal size={13} color="#f59e0b" />
+                            <Terminal size={13} color="var(--warning)" />
                             <span style={{ fontSize: "0.725rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                              Detected Stack Trace
+                              Error Details Found
                             </span>
                           </div>
                           <div className="code-container" style={{ padding: "0.6rem 0.85rem", maxHeight: "180px" }}>
-                            <pre style={{ margin: 0, color: "#fca5a5", fontSize: "0.775rem" }}>
+                            <pre style={{ margin: 0, color: "#EFE6E2", fontSize: "0.775rem" }}>
                               {inlineAnalysis.extracted_stack_trace}
                             </pre>
                           </div>
@@ -1193,9 +1196,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
               <div className="workspace-panel-right">
                 <div className="workspace-panel-header">
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                    <Cpu size={15} color="#818cf8" />
+                    <Cpu size={15} color="var(--accent-primary-hover)" />
                     <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                      Issue Insights & Solution
+                      Plain-English Insights &amp; Solution
                     </span>
                   </div>
 
@@ -1206,14 +1209,14 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         style={{ padding: "2px 7px", fontSize: "0.725rem" }}
                         onClick={handleRunInlineDiagnosis}
                         disabled={diagnosingInline || loadingInlineAnalysis}
-                        title="Run repository-grounded issue triage"
+                        title="Explain this issue using project files"
                       >
                         {diagnosingInline ? (
                           <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
                         ) : (
-                          <Sparkles size={12} color="#a78bfa" />
+                          <Sparkles size={12} color="var(--accent-primary-hover)" />
                         )}
-                        <span>{inlineAnalysis ? "Re-diagnose" : "Diagnose"}</span>
+                        <span>{inlineAnalysis ? "Refresh Insights" : "Explain Issue"}</span>
                       </button>
 
                       <button
@@ -1221,10 +1224,10 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         style={{ padding: "4px 10px", fontSize: "0.725rem" }}
                         onClick={handleRunInlineDiagnosis}
                         disabled={diagnosingInline || loadingInlineAnalysis}
-                        title="Initiate evidence-grounded patch generation"
+                        title="Generate a suggested fix backed by project code"
                       >
                         <Wrench size={12} color="#ffffff" />
-                        <span>Patch Solution</span>
+                        <span>Suggest Fix</span>
                       </button>
                     </div>
                   )}
@@ -1246,10 +1249,10 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         <Loader2 size={22} className="spin" />
                       </div>
                       <h4 style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "0.25rem" }}>
-                        Diagnosing Issue &amp; Synthesizing Solution
+                        Understanding This Issue &amp; Building a Fix
                       </h4>
                       <p style={{ fontSize: "0.76rem", color: "var(--text-secondary)", marginBottom: "1.25rem" }}>
-                        Running multi-stage analysis grounded in indexed repository evidence.
+                        Checking your project files to give you a clear, trustworthy explanation.
                       </p>
 
                       <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", textAlign: "left" }}>
@@ -1265,8 +1268,8 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                                 gap: "0.65rem",
                                 padding: "0.5rem 0.7rem",
                                 borderRadius: "var(--radius-sm)",
-                                backgroundColor: isCurrent ? "#FFF7EA" : isDone ? "var(--success-bg)" : "#FAF6F4",
-                                border: `1px solid ${isCurrent ? "rgba(225, 155, 56, 0.45)" : isDone ? "var(--success-border)" : "var(--border-subtle)"}`,
+                                backgroundColor: isCurrent ? "#EFE6E2" : isDone ? "var(--success-bg)" : "#FAF6F4",
+                                border: `1px solid ${isCurrent ? "var(--border-accent)" : isDone ? "var(--success-border)" : "var(--border-subtle)"}`,
                                 transition: "all 0.3s ease",
                               }}
                             >
@@ -1280,7 +1283,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                                 )}
                               </div>
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: "0.76rem", fontWeight: isCurrent ? 700 : 500, color: isCurrent ? "#9A5F0D" : isDone ? "var(--text-primary)" : "var(--text-muted)" }}>
+                                <div style={{ fontSize: "0.76rem", fontWeight: isCurrent ? 700 : 500, color: isCurrent ? "var(--text-primary)" : isDone ? "var(--text-primary)" : "var(--text-muted)" }}>
                                   {stg.label}
                                 </div>
                                 <div style={{ fontSize: "0.68rem", color: "var(--text-muted)", marginTop: "1px" }}>
@@ -1308,13 +1311,13 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                     </div>
                   ) : !inlineAnalysis ? (
                     <div className="empty-state" style={{ padding: "2rem 1rem", margin: 0 }}>
-                      <Sparkles size={32} className="empty-state-icon" color="#818cf8" />
+                      <Sparkles size={32} className="empty-state-icon" color="var(--accent-primary-hover)" />
                       <h4 style={{ fontSize: "0.9rem", color: "var(--text-primary)", marginBottom: "0.25rem" }}>
-                        {inlineAnalysisError ? "Triage Could Not Be Loaded" : "No Triage Report Available"}
+                        {inlineAnalysisError ? "Could Not Load Summary" : "Ready to Explain This Issue"}
                       </h4>
-                      {inlineAnalysisError && <p role="alert" style={{ fontSize: "0.775rem", color: "#fca5a5" }}>{inlineAnalysisError}</p>}
+                      {inlineAnalysisError && <p role="alert" style={{ fontSize: "0.775rem", color: "var(--danger-text)" }}>{inlineAnalysisError}</p>}
                       <p style={{ fontSize: "0.775rem", color: "var(--text-secondary)", marginBottom: "1rem" }}>
-                        Run repository-grounded triage and diagnosis. Repository files and code changes are shown only when supported by indexed source evidence.
+                        Click below to get a plain-English summary of what is happening and what changes might help.
                       </p>
                       <button
                         className="btn btn-primary btn-sm"
@@ -1324,12 +1327,12 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         {diagnosingInline ? (
                           <>
                             <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />
-                            <span>Diagnosing...</span>
+                            <span>Analyzing...</span>
                           </>
                         ) : (
                           <>
                             <Sparkles size={13} />
-                            <span>{inlineAnalysisError ? "Retry Triage" : "Run Triage"}</span>
+                            <span>{inlineAnalysisError ? "Try Again" : "Explain & Suggest Fix"}</span>
                           </>
                         )}
                       </button>
@@ -1338,11 +1341,11 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                       {/* Priority & Classification Badges */}
                       <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
-                        <span className="badge badge-amber" style={{ fontSize: "0.725rem", textTransform: "capitalize" }}>
+                        <span className="badge badge-amber" style={{ fontSize: "0.725rem" }}>
                           {(inlineAnalysis.field_provenance?.category === "ai_validated" || (!inlineAnalysis.field_provenance?.category && inlineAnalysis.triage_source === "ai_langgraph")) && (
                             <Sparkles size={11} style={{ marginRight: "0.2rem", verticalAlign: "middle" }} />
                           )}
-                          {inlineAnalysis.category.replace("_", " ")}
+                          {formatCategoryLabel(inlineAnalysis.category)}
                         </span>
                         {renderFieldProvenanceBadge(inlineAnalysis.field_provenance?.category, "Category")}
 
@@ -1350,7 +1353,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                           className="badge"
                           style={{ ...getPriorityStyle(inlineAnalysis.priority), fontSize: "0.725rem" }}
                         >
-                          {inlineAnalysis.priority}
+                          {formatPriorityLabel(inlineAnalysis.priority)}
                         </span>
                         {renderFieldProvenanceBadge(inlineAnalysis.field_provenance?.priority, "Priority")}
 
@@ -1424,10 +1427,10 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                                     borderRadius: "50%",
                                     backgroundColor:
                                       rec.severity === "critical"
-                                        ? "#ef4444"
+                                        ? "var(--dark-pill)"
                                         : rec.severity === "warning"
-                                        ? "#f59e0b"
-                                        : "#38bdf8",
+                                        ? "var(--accent-primary)"
+                                        : "var(--accent-muted)",
                                     marginTop: "5px",
                                     flexShrink: 0,
                                   }}
@@ -1470,7 +1473,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         >
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.25rem", flexWrap: "wrap", gap: "0.35rem" }}>
                             <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--success-text)", textTransform: "uppercase" }}>
-                              Solution Rationale &amp; Design
+                              Why This Helps &amp; Approach
                             </span>
                             {renderFieldProvenanceBadge(inlineAnalysis.field_provenance?.recommended_solution, "Solution")}
                           </div>
@@ -1484,12 +1487,12 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                       {inlineAnalysis.implementation_steps && inlineAnalysis.implementation_steps.length > 0 && (
                         <div>
                           <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "block", marginBottom: "0.35rem" }}>
-                            Implementation Steps
+                            Step-by-Step Plan
                           </span>
                           <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
                             {inlineAnalysis.implementation_steps.map((step, idx) => (
                               <div key={idx} style={{ display: "flex", alignItems: "flex-start", gap: "0.45rem", fontSize: "0.76rem", color: "var(--text-primary)" }}>
-                                <span style={{ width: "18px", height: "18px", borderRadius: "50%", backgroundColor: "var(--accent-soft)", color: "#9A5F0D", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, flexShrink: 0, marginTop: "1px" }}>
+                                <span style={{ width: "18px", height: "18px", borderRadius: "50%", backgroundColor: "var(--accent-soft)", color: "var(--text-primary)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "0.65rem", fontWeight: 700, flexShrink: 0, marginTop: "1px" }}>
                                   {idx + 1}
                                 </span>
                                 <span>{step}</span>
@@ -1504,9 +1507,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         <div>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.35rem", flexWrap: "wrap", gap: "0.35rem" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                              <Code2 size={13} color="#818cf8" />
+                              <Code2 size={13} color="var(--accent-primary-hover)" />
                               <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                                Proposed Code Patch
+                                Suggested Code Changes
                               </span>
                             </div>
                             {renderFieldProvenanceBadge(inlineAnalysis.field_provenance?.recommended_solution, "Patch")}
@@ -1516,7 +1519,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                               onClick={() => handleCopy(inlineAnalysis.proposed_code_patch!, "patch")}
                               style={{ padding: "2px 6px", fontSize: "0.7rem" }}
                             >
-                              {copiedPatch ? <Check size={11} color="#34d399" /> : <Copy size={11} />}
+                              {copiedPatch ? <Check size={11} color="var(--success)" /> : <Copy size={11} />}
                               <span>{copiedPatch ? "Copied" : "Copy"}</span>
                             </button>
                           </div>
@@ -1532,20 +1535,20 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                           className="card"
                           style={{
                             padding: "0.75rem",
-                            backgroundColor: "rgba(255, 255, 255, 0.02)",
-                            border: "1px dashed rgba(99, 102, 241, 0.3)",
+                            backgroundColor: "#FAF6F4",
+                            border: "1px dashed var(--border-accent)",
                             borderRadius: "var(--radius-sm)",
                             textAlign: "center",
                           }}
                         >
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.35rem", marginBottom: "0.25rem" }}>
-                            <Wrench size={13} color="#a5b4fc" />
-                            <strong style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
-                              No Verified Patch Generated
+                            <Wrench size={13} color="var(--accent-primary-hover)" />
+                            <strong style={{ fontSize: "0.75rem", color: "var(--text-primary)" }}>
+                              Code Edit Not Required Yet
                             </strong>
                           </div>
                           <p style={{ fontSize: "0.725rem", color: "var(--text-muted)", margin: "0 0 0.5rem 0", lineHeight: 1.4 }}>
-                            {inlineAnalysis.patch_explanation || "Click below to investigate repository source code and synthesize a verified code patch."}
+                            {inlineAnalysis.patch_explanation || "Some feature ideas or questions do not need an automatic code edit yet. Click below to re-check project files for a suggested fix."}
                           </p>
                           <button
                             className="btn btn-accent btn-sm"
@@ -1554,7 +1557,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                             style={{ fontSize: "0.74rem", padding: "4px 12px" }}
                           >
                             <Sparkles size={12} />
-                            <span>Patch Solution</span>
+                            <span>Try Suggest Fix Again</span>
                           </button>
                         </div>
                       )}
@@ -1564,9 +1567,9 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                         <div>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.35rem" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                              <CheckCircle2 size={13} color="#34d399" />
+                              <CheckCircle2 size={13} color="var(--success)" />
                               <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                                Verification Test
+                                Automated Safety Check
                               </span>
                             </div>
 
@@ -1575,13 +1578,13 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                               onClick={() => handleCopy(inlineAnalysis.verification_test_code!, "test")}
                               style={{ padding: "2px 6px", fontSize: "0.7rem" }}
                             >
-                              {copiedTest ? <Check size={11} color="#34d399" /> : <Copy size={11} />}
+                              {copiedTest ? <Check size={11} color="var(--success)" /> : <Copy size={11} />}
                               <span>{copiedTest ? "Copied" : "Copy"}</span>
                             </button>
                           </div>
 
                           <div className="code-container" style={{ padding: "0.5rem 0.75rem", maxHeight: "160px" }}>
-                            <pre style={{ margin: 0, color: "#93c5fd", fontSize: "0.75rem" }}>
+                            <pre style={{ margin: 0, color: "#EFE6E2", fontSize: "0.75rem" }}>
                               {inlineAnalysis.verification_test_code}
                             </pre>
                           </div>

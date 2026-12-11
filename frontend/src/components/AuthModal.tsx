@@ -79,25 +79,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 alignItems: "center",
                 gap: "0.4rem",
                 fontSize: "0.75rem",
-                color: "#9A5F0D",
+                color: "var(--text-primary)",
                 backgroundColor: "var(--accent-soft)",
                 padding: "4px 10px",
                 borderRadius: "var(--radius-full)",
-                border: "1px solid rgba(225, 155, 56, 0.35)",
+                border: "1px solid var(--border-accent)",
                 marginBottom: "0.75rem",
                 fontWeight: 600,
               }}
             >
               <Shield size={12} />
-              <span>Secure JWT Workspace</span>
+              <span>Private Workspace</span>
             </div>
             <h2 style={{ fontSize: "1.375rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
-              {mode === "login" ? "Welcome back" : "Create developer account"}
+              {mode === "login" ? "Welcome back" : "Create your account"}
             </h2>
             <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginTop: "0.25rem" }}>
               {mode === "login"
-                ? "Sign in to manage repositories and AI triage."
-                : "Get started with full GitHub repo analysis & diffs."}
+                ? "Sign in to view projects, plain-English explanations, and suggested fixes."
+                : "Understand any GitHub project, its issues, and how things work together."}
             </p>
           </div>
           <button className="close-btn" onClick={onClose} aria-label="Close dialog">

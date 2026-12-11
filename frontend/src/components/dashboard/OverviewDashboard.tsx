@@ -142,17 +142,10 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         setRecentPRs(prsPage?.items || []);
         setLatestIssue(items.find((i) => i.state.toLowerCase() === "open") || items[0] || null);
 
-        let chosenInv = invs && invs.length > 0 ? invs[0] : null;
-        if (!chosenInv) {
-          const fallbackInvs = await apiSearchInvestigations("a", 3, activeRepo.id).catch(() => []);
-          if (!cancelled && fallbackInvs.length > 0) {
-            chosenInv = fallbackInvs[0];
-          }
-        }
-
+        const chosenInv = invs && invs.length > 0 ? invs[0] : null;
         const chosenSnap = snaps.find((s) => s.status === "completed") || snaps[0] || null;
         let chosenDiagram: ArchitectureDiagram | null = null;
-        if (chosenSnap) {
+        if (chosenSnap && chosenSnap.status === "completed") {
           const diags = await apiListArchitectureDiagrams(activeRepo.id, chosenSnap.id).catch(() => []);
           if (!cancelled && diags.length > 0) {
             chosenDiagram = diags[0];

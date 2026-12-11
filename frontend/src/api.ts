@@ -36,6 +36,28 @@ import {
 } from "./types";
 
 const API_BASE = "/api";
+const GET_CACHE_TTL_MS = 15_000;
+const getCache = new Map<string, { expiresAt: number; data: unknown }>();
+const inflightGets = new Map<string, Promise<unknown>>();
+
+export function invalidateApiCache() {
+  getCache.clear();
+  inflightGets.clear();
+}
+
+function isCacheableGet(endpoint: string, options: RequestInit): boolean {
+  const method = (options.method || "GET").toUpperCase();
+  if (method !== "GET" || options.signal) return false;
+  if (
+    endpoint.startsWith("/health/live") ||
+    endpoint.includes("/ingestion-jobs/") ||
+    endpoint.includes("/auth/me") ||
+    endpoint.includes("/snapshots")
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export function getAuthToken(): string | null {
   return localStorage.getItem("repomind_token");
@@ -43,11 +65,13 @@ export function getAuthToken(): string | null {
 
 export function setAuthToken(token: string) {
   localStorage.setItem("repomind_token", token);
+  invalidateApiCache();
 }
 
 export function clearAuthToken() {
   localStorage.removeItem("repomind_token");
   localStorage.removeItem("repomind_user");
+  invalidateApiCache();
 }
 
 export function getStoredUser(): User | null {
@@ -66,35 +90,71 @@ export function setStoredUser(user: User) {
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getAuthToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
+  const method = (options.method || "GET").toUpperCase();
+
+  if (method !== "GET") {
+    invalidateApiCache();
+  }
+
+  const cacheable = isCacheableGet(endpoint, options);
+  const cacheKey = `${token || "anon"}:${endpoint}`;
+
+  if (cacheable) {
+    const cached = getCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+    const existingInflight = inflightGets.get(cacheKey);
+    if (existingInflight) {
+      return existingInflight as Promise<T>;
+    }
+  }
+
+  const execute = async (): Promise<T> => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+    });
+
+    if (response.status === 401) {
+      // Auth expired
+      clearAuthToken();
+      window.dispatchEvent(new Event("repomind_unauthorized"));
+      throw new Error("Session expired. Please log in again.");
+    }
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      const errorMsg = data?.detail || `Error (${response.status}): ${response.statusText}`;
+      throw new Error(errorMsg);
+    }
+
+    if (cacheable) {
+      getCache.set(cacheKey, { expiresAt: Date.now() + GET_CACHE_TTL_MS, data });
+    }
+
+    return data as T;
   };
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (!cacheable) {
+    return execute();
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
+  const promise = execute().finally(() => {
+    inflightGets.delete(cacheKey);
   });
-
-  if (response.status === 401) {
-    // Auth expired
-    clearAuthToken();
-    window.dispatchEvent(new Event("repomind_unauthorized"));
-    throw new Error("Session expired. Please log in again.");
-  }
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const errorMsg = data?.detail || `Error (${response.status}): ${response.statusText}`;
-    throw new Error(errorMsg);
-  }
-
-  return data as T;
+  inflightGets.set(cacheKey, promise);
+  return promise;
 }
 
 // Authentication

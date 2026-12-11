@@ -33,27 +33,27 @@ const getLanguageColor = (lang: string | null): string => {
   if (!lang) return "#847772";
   switch (lang.toLowerCase()) {
     case "python":
-      return "#3572A5";
+      return "#5C443B";
     case "typescript":
-      return "#3178C6";
+      return "#3D2B24";
     case "javascript":
-      return "#D4A72C";
+      return "#7D655C";
     case "rust":
-      return "#B76E51";
+      return "#4A352D";
     case "go":
-      return "#00ADD8";
+      return "#847772";
     case "java":
-      return "#B07219";
+      return "#6E5349";
     case "c++":
     case "cpp":
-      return "#C84B6E";
+      return "#2A1C17";
     case "c#":
     case "csharp":
-      return "#1F8A5B";
+      return "#9A877E";
     case "ruby":
-      return "#8A2B2B";
+      return "#634B42";
     default:
-      return "#E19B38";
+      return "#B19991";
   }
 };
 
@@ -185,22 +185,22 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           <div style={{ textAlign: "center", marginBottom: "2.25rem" }}>
             <span className="badge badge-amber" style={{ marginBottom: "1rem" }}>
               <Sparkles size={13} />
-              <span>AI-Powered Repository Intelligence</span>
+              <span>Plain-English Project Assistant</span>
             </span>
 
             <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(1.85rem, 3vw, 2.4rem)", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.2, color: "var(--text-primary)" }}>
-              Connect your first GitHub repository
+              Connect your first GitHub project
             </h1>
 
             <p style={{ color: "var(--text-secondary)", fontSize: "0.96rem", margin: "0.75rem auto 0 auto", maxWidth: "600px", lineHeight: 1.6 }}>
-              RepoMind synchronizes GitHub issues and pull requests, isolates stack traces, builds architecture graphs, and generates grounded root-cause analyses.
+              RepoMind brings in issues and updates from GitHub, explains what is broken in clear language, draws visual project maps, and suggests ready-to-review solutions.
             </p>
           </div>
 
           <div className="lisso-card" style={{ padding: "2rem", marginBottom: "2rem" }}>
             <form onSubmit={handleOnboardingSubmit}>
               <label className="form-label" style={{ fontSize: "0.86rem", color: "var(--text-primary)", marginBottom: "0.65rem" }}>
-                GitHub Repository URL or Identifier
+                Paste a GitHub Link or Project Name
               </label>
 
               <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
@@ -279,18 +279,18 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             {[
               {
                 num: "1",
-                title: "Connect Repository",
-                desc: "Provide any public repository in owner/repo or GitHub URL format with duplicate-safe validation.",
+                title: "Add a Project",
+                desc: "Paste any public GitHub link or name like pallets/flask to get started in seconds.",
               },
               {
                 num: "2",
-                title: "Ingest Issues & PRs",
-                desc: "Background worker retrieves issues, comments, labels, commits, and pull request diffs via GitHub API.",
+                title: "Gather Issues & Updates",
+                desc: "RepoMind automatically loads reported problems, discussions, and recent code changes.",
               },
               {
                 num: "3",
-                title: "AI Triage & Architecture",
-                desc: "Diagnose root causes, generate verified patches, map dependencies, and inspect diffs side-by-side.",
+                title: "Understand & Solve",
+                desc: "Read plain-English explanations, get suggested solutions, and explore visual system maps.",
               },
             ].map((step) => (
               <div key={step.num} className="lisso-card" style={{ padding: "1.4rem" }}>
@@ -300,7 +300,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                     height: "32px",
                     borderRadius: "10px",
                     backgroundColor: "var(--accent-soft)",
-                    color: "#9A5F0D",
+                    color: "var(--text-primary)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -602,7 +602,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                         )}
 
                         <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
-                          <Star size={12} color="#E19B38" fill="#E19B38" />
+                          <Star size={12} color="var(--accent-primary)" fill="var(--accent-primary)" />
                           <span>{repo.stargazers_count.toLocaleString()}</span>
                         </span>
 

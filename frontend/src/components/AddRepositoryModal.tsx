@@ -175,9 +175,9 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
               <FolderGit2 size={18} />
             </div>
             <div>
-              <h2 className="modal-title" style={{ fontSize: "1.2rem" }}>Ingest GitHub Repository</h2>
+              <h2 className="modal-title" style={{ fontSize: "1.2rem" }}>Add a GitHub Project</h2>
               <span style={{ fontSize: "0.775rem", color: "var(--text-muted)" }}>
-                Asynchronous background ingestion with duplicate-safe upsert
+                Imports issues and updates safely in the background
               </span>
             </div>
           </div>
@@ -276,7 +276,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
                 }}
               >
                 {getStepState(1) === "done" ? <Check size={12} /> : <Clock size={12} />}
-                <span>1. Job Queued</span>
+                <span>1. Queued</span>
               </div>
 
               <div
@@ -291,14 +291,14 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
                       : "#FFFFFF",
                   border: `1px solid ${
                     activeJob.status === "running"
-                      ? "rgba(225, 155, 56, 0.45)"
+                      ? "var(--border-accent)"
                       : activeJob.status === "completed"
                       ? "var(--success-border)"
                       : "var(--border-subtle)"
                   }`,
                   color:
                     activeJob.status === "running"
-                      ? "#9A5F0D"
+                      ? "var(--text-primary)"
                       : activeJob.status === "completed"
                       ? "var(--success-text)"
                       : "var(--text-secondary)",
@@ -315,7 +315,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
                 ) : (
                   <Database size={12} />
                 )}
-                <span>2. Ingesting</span>
+                <span>2. Importing</span>
               </div>
 
               <div
@@ -362,23 +362,23 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
               }}
             >
               {activeJob.status === "pending" && (
-                <span>Background worker picking up ingestion task...</span>
+                <span>Getting things ready to import...</span>
               )}
               {activeJob.status === "running" && (
                 <span>
                   {activeJob.total_issues_ingested > 0
-                    ? `Ingesting issues... (${activeJob.total_issues_ingested} issues stored)`
-                    : "Fetching metadata & paginating issues from GitHub REST API..."}
+                    ? `Importing project activity... (${activeJob.total_issues_ingested} items saved)`
+                    : "Fetching project details and recent issues from GitHub..."}
                 </span>
               )}
               {activeJob.status === "completed" && (
-                <span style={{ color: "#34d399", fontWeight: 600 }}>
-                  Ingestion complete! Stored {activeJob.total_issues_ingested} issues.
+                <span style={{ color: "var(--success-text)", fontWeight: 600 }}>
+                  All set! Saved {activeJob.total_issues_ingested} issues for your workspace.
                 </span>
               )}
               {activeJob.status === "failed" && (
-                <span style={{ color: "#f87171" }}>
-                  Failed: {activeJob.error_message}
+                <span style={{ color: "var(--danger-text)", fontWeight: 600 }}>
+                  Could not complete import: {activeJob.error_message}
                 </span>
               )}
             </div>
@@ -388,7 +388,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
         {/* Input Form */}
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label">Repository Identifier or URL</label>
+            <label className="form-label">Project Name or GitHub Link</label>
             <div style={{ position: "relative" }}>
               <input
                 type="text"
@@ -412,7 +412,7 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
               />
             </div>
             <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.35rem" }}>
-              Accepts <code>owner/repo</code> format or complete GitHub repository URLs.
+              Paste a GitHub link or type <code>owner/project</code> (like <code>pallets/flask</code>).
             </p>
           </div>
 
@@ -474,11 +474,11 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
               {isSubmitting ? (
                 <>
                   <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} />
-                  <span>Ingesting Repository...</span>
+                  <span>Adding Project...</span>
                 </>
               ) : (
                 <>
-                  <span>Start Ingestion</span>
+                  <span>Add Project</span>
                   <ArrowRight size={15} />
                 </>
               )}

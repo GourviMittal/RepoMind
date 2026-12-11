@@ -223,8 +223,8 @@ export const RepositoryAnalyticsSection: React.FC<RepositoryAnalyticsSectionProp
             centerValue={(stats.openIssues + stats.closedIssues).toLocaleString()}
             centerLabel="Total Issues"
             slices={[
-              { label: "Open", value: stats.openIssues, color: "#E19B38" },
-              { label: "Closed", value: stats.closedIssues, color: "#1F8A5B" },
+              { label: "Open", value: stats.openIssues, color: "#5C443B" },
+              { label: "Closed", value: stats.closedIssues, color: "#B19991" },
             ]}
           />
 
@@ -233,9 +233,9 @@ export const RepositoryAnalyticsSection: React.FC<RepositoryAnalyticsSectionProp
             centerValue={(stats.openPRs + stats.mergedPRs + stats.closedPRs).toLocaleString()}
             centerLabel="Total PRs"
             slices={[
-              { label: "Merged", value: stats.mergedPRs, color: "#6B4D7E" },
-              { label: "Open", value: stats.openPRs, color: "#E19B38" },
-              { label: "Closed", value: stats.closedPRs, color: "#B19991" },
+              { label: "Merged", value: stats.mergedPRs, color: "#2A1C17" },
+              { label: "Open", value: stats.openPRs, color: "#7D655C" },
+              { label: "Closed", value: stats.closedPRs, color: "#D3C2BA" },
             ]}
           />
         </div>
@@ -279,8 +279,8 @@ export const RepositoryAnalyticsSection: React.FC<RepositoryAnalyticsSectionProp
                     style={{
                       padding: "0.8rem 0.95rem",
                       borderRadius: "var(--radius-md)",
-                      background: isActive ? "#FFF7EA" : "#FAF6F4",
-                      border: `1px solid ${isActive ? "rgba(225, 155, 56, 0.45)" : "transparent"}`,
+                      background: isActive ? "#EFE6E2" : "#FAF6F4",
+                      border: `1px solid ${isActive ? "var(--border-accent)" : "transparent"}`,
                       cursor: "pointer",
                       transition: "all var(--transition-fast)",
                     }}

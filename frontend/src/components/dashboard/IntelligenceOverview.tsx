@@ -282,39 +282,39 @@ export const IntelligenceOverview: React.FC<IntelligenceOverviewProps> = ({
             </div>
 
             <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.55, marginBottom: "1rem" }}>
-              No AI diagnosis has been saved for {activeRepo.name} yet. Select this latest issue to run repository-grounded root-cause analysis and patch generation.
+              No AI explanation has been created for {activeRepo.name} yet. Open this latest issue to get a plain-English summary and suggested fix.
             </p>
 
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button className="btn btn-accent btn-sm" onClick={() => onInspectIssue(latestIssue)}>
                 <Sparkles size={13} />
-                <span>Analyze Issue #{latestIssue.issue_number}</span>
+                <span>Explain Issue #{latestIssue.issue_number}</span>
               </button>
             </div>
           </>
         ) : (
           <p style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>
-            No ingested issues found for {activeRepo.full_name} yet. Synchronize the repository to fetch GitHub issues for AI triage.
+            No issues found for {activeRepo.full_name} yet. Click Refresh below to bring in the latest updates from GitHub.
           </p>
         )}
       </div>
 
-      {/* CARD 3: Synchronization Activity */}
+      {/* CARD 3: Project Sync & Readiness */}
       <div className="lisso-card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", marginBottom: "1rem", flexWrap: "wrap" }}>
           <div>
-            <span className="lisso-card-kicker">Synchronization Activity</span>
+            <span className="lisso-card-kicker">Project Updates</span>
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginTop: "0.35rem" }}>
               <strong style={{ fontSize: "1rem", color: "var(--text-primary)" }}>
                 {isSyncing
-                  ? "Synchronizing repository..."
+                  ? "Updating project..."
                   : activeRepo.last_synced_at
-                  ? "Repository Synchronized"
-                  : "Pending Synchronization"}
+                  ? "Project Up to Date"
+                  : "Waiting for First Update"}
               </strong>
               <span className={`badge ${isSyncing ? "badge-warning" : activeRepo.last_synced_at ? "badge-open" : "badge-label"}`}>
                 {isSyncing && <Loader2 size={11} className="spin" />}
-                {isSyncing ? (activeSyncJob?.status || "running") : activeRepo.last_synced_at ? "Up to date" : "Not synced"}
+                {isSyncing ? "updating" : activeRepo.last_synced_at ? "Up to date" : "Pending"}
               </span>
             </div>
           </div>
@@ -326,7 +326,7 @@ export const IntelligenceOverview: React.FC<IntelligenceOverviewProps> = ({
               disabled={isIndexing || isSyncing}
             >
               <FileCode2 size={13} />
-              <span>{isIndexing ? "Indexing..." : effectiveIndexStatus === "ready" ? "Re-index Code" : "Index Code"}</span>
+              <span>{isIndexing ? "Scanning..." : effectiveIndexStatus === "ready" ? "Rescan Files" : "Scan Code"}</span>
             </button>
             <button
               className="btn btn-secondary btn-sm"
@@ -334,7 +334,7 @@ export const IntelligenceOverview: React.FC<IntelligenceOverviewProps> = ({
               disabled={isSyncing}
             >
               <RefreshCw size={13} className={isSyncing ? "spin" : ""} />
-              <span>{isSyncing ? "Syncing..." : "Sync"}</span>
+              <span>{isSyncing ? "Refreshing..." : "Refresh"}</span>
             </button>
           </div>
         </div>
@@ -344,10 +344,10 @@ export const IntelligenceOverview: React.FC<IntelligenceOverviewProps> = ({
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>
             <span>
               {isSyncing
-                ? `Fetching issues & pull requests${activeSyncJob?.total_issues_ingested ? ` (${activeSyncJob.total_issues_ingested} stored)` : ""}`
+                ? `Loading issues & updates${activeSyncJob?.total_issues_ingested ? ` (${activeSyncJob.total_issues_ingested} saved)` : ""}`
                 : effectiveIndexStatus === "ready"
-                ? "GitHub metadata & semantic code index ready"
-                : "GitHub metadata synchronized"}
+                ? "Project details & smart search ready"
+                : "Project issues & updates ready"}
             </span>
             <strong style={{ fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
               {syncProgress}%

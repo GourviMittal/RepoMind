@@ -78,10 +78,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     badge?: number;
   }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "repositories", label: "Repositories", icon: FolderGit2, badge: repositoriesCount },
+    { id: "repositories", label: "Projects", icon: FolderGit2, badge: repositoriesCount },
     { id: "issues", label: "Issues", icon: CircleDot },
-    { id: "pulls", label: "Pull Requests", icon: GitPullRequest },
-    { id: "ai", label: "AI Intelligence", icon: Sparkles },
+    { id: "pulls", label: "Updates", icon: GitPullRequest },
+    { id: "ai", label: "AI Assistant", icon: Sparkles },
   ];
 
   const handleSelectNav = (view: AppView) => {
@@ -117,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                <circle cx="10.2" cy="9.5" r="1.15" fill="#E19B38" />
+                <circle cx="10.2" cy="9.5" r="1.15" fill="var(--accent-primary)" />
                 <circle cx="13.8" cy="9.5" r="1.15" fill="currentColor" />
               </svg>
               <span className="brand-icon-dot" />
@@ -151,7 +151,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Right: Search, Notifications, Workspace Status, Profile */}
         <div className="nav-actions" ref={popoverRef}>
           {user && (
-            <span className="workspace-visibility-pill" title={activeRepo ? `Active: ${activeRepo.full_name}` : "Private JWT-authenticated workspace"}>
+            <span className="workspace-visibility-pill" title={activeRepo ? `Active: ${activeRepo.full_name}` : "Private signed-in workspace"}>
               <Lock size={11} />
               <span>Private</span>
             </span>

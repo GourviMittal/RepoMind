@@ -35,16 +35,17 @@ import {
   IssueAnalysis,
 } from "../types";
 import {
+  formatPriorityLabel,
   formatProviderSummary,
   getArtifactProviderBadges,
   getFallbackBadgeInfo,
 } from "../utils/providerProvenance";
 
 const DIAGNOSIS_STAGES = [
-  { id: 1, label: "Understanding Issue Context & Failure Signals", desc: "Extracting problem summary, error types, and stack trace frames" },
-  { id: 2, label: "Retrieving Grounded Code Evidence", desc: "Hybrid semantic search across indexed repository files" },
-  { id: 3, label: "Investigating Root Cause & Verifying Citations", desc: "Pinpointing failure mechanism and validating repository citations" },
-  { id: 4, label: "Synthesizing Solution Plan, Patch & Tests", desc: "Formulating minimal fix, unified diff patch, and verification tests" },
+  { id: 1, label: "Reading the Issue Clearly", desc: "Understanding what is happening and pulling out key error clues" },
+  { id: 2, label: "Checking Relevant Project Files", desc: "Searching the codebase to find the exact files involved" },
+  { id: 3, label: "Verifying the Cause", desc: "Checking how the code behaves around the reported problem" },
+  { id: 4, label: "Preparing Explanation & Suggested Fix", desc: "Writing clear next steps and drafting a safe code change if needed" },
 ];
 
 interface IssueDetailModalProps {
@@ -204,8 +205,8 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                 gap: "0.75rem",
                 padding: "0.65rem 0.9rem",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: isCurrent ? "#FFF7EA" : isDone ? "var(--success-bg)" : "#FFFFFF",
-                border: `1px solid ${isCurrent ? "rgba(225, 155, 56, 0.45)" : isDone ? "var(--success-border)" : "var(--border-subtle)"}`,
+                backgroundColor: isCurrent ? "#EFE6E2" : isDone ? "var(--success-bg)" : "#FFFFFF",
+                border: `1px solid ${isCurrent ? "var(--border-accent)" : isDone ? "var(--success-border)" : "var(--border-subtle)"}`,
                 transition: "all 0.3s ease",
               }}
             >
@@ -219,7 +220,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                 )}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "0.82rem", fontWeight: isCurrent ? 700 : 500, color: isCurrent ? "#9A5F0D" : isDone ? "var(--text-primary)" : "var(--text-muted)" }}>
+                <div style={{ fontSize: "0.82rem", fontWeight: isCurrent ? 700 : 500, color: isCurrent ? "var(--text-primary)" : isDone ? "var(--text-primary)" : "var(--text-muted)" }}>
                   {stg.label}
                 </div>
                 <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: "1px" }}>
@@ -259,7 +260,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
       case "P1_HIGH":
         return { backgroundColor: "var(--warning-bg)", color: "var(--warning-text)", borderColor: "var(--warning-border)" };
       case "P2_MEDIUM":
-        return { backgroundColor: "var(--accent-soft)", color: "#9A5F0D", borderColor: "rgba(225, 155, 56, 0.35)" };
+        return { backgroundColor: "var(--accent-soft)", color: "var(--text-primary)", borderColor: "var(--border-accent)" };
       default:
         return { backgroundColor: "#F4ECE9", color: "var(--text-secondary)", borderColor: "var(--border-subtle)" };
     }
@@ -271,10 +272,10 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
         <span
           className="badge badge-open"
           style={{ fontSize: "0.68rem", padding: "2px 8px" }}
-          title={label ? `${label}: Inferred through AI semantic reasoning` : "Inferred through AI semantic reasoning"}
+          title={label ? `${label}: Suggested by AI analysis` : "Suggested by AI analysis"}
         >
           <Sparkles size={10} />
-          AI Inferred
+          AI Summary
         </span>
       );
     }
@@ -283,9 +284,9 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
         <span
           className="badge badge-label"
           style={{ fontSize: "0.68rem", padding: "2px 8px" }}
-          title={label ? `${label}: Derived from automated static code analysis` : "Derived from automated static code analysis"}
+          title={label ? `${label}: Determined from automated project checks` : "Determined from automated project checks"}
         >
-          Static Analysis
+          Auto Check
         </span>
       );
     }
@@ -307,23 +308,23 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     if (!source) return null;
     if (source === "ai_langgraph") {
       return (
-        <span className="badge badge-open" style={{ fontSize: "0.7rem" }} title="Triage generated via multi-stage AI analysis">
+        <span className="badge badge-open" style={{ fontSize: "0.7rem" }} title="Explained using full AI project analysis">
           <Sparkles size={10} />
-          AI Analysis
+          AI Verified
         </span>
       );
     }
     if (source === "partial_fallback") {
       return (
-        <span className="badge badge-warning" style={{ fontSize: "0.7rem" }} title="Hybrid result combining AI reasoning and static code analysis">
-          Hybrid Analysis
+        <span className="badge badge-warning" style={{ fontSize: "0.7rem" }} title="Combined AI explanation and automated project checks">
+          Guided Analysis
         </span>
       );
     }
     if (source === "deterministic_fallback") {
       return (
-        <span className="badge badge-label" style={{ fontSize: "0.7rem" }} title="Result generated via automated static code heuristics">
-          Static Analysis
+        <span className="badge badge-label" style={{ fontSize: "0.7rem" }} title="Generated using automated project checks">
+          Auto Check
         </span>
       );
     }
@@ -339,17 +340,17 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
     let bg = "transparent";
 
     if (line.startsWith("+") && !line.startsWith("+++")) {
-      color = "#6ee7b7";
-      bg = "rgba(16, 185, 129, 0.14)";
+      color = "#FAF6F4";
+      bg = "rgba(250, 246, 244, 0.14)";
     } else if (line.startsWith("-") && !line.startsWith("---")) {
-      color = "#fca5a5";
-      bg = "rgba(239, 68, 68, 0.14)";
+      color = "#B19991";
+      bg = "rgba(177, 153, 145, 0.1)";
     } else if (line.startsWith("@@")) {
-      color = "#93c5fd";
-      bg = "rgba(59, 130, 246, 0.12)";
+      color = "#D3C2BA";
+      bg = "rgba(211, 194, 186, 0.14)";
     } else if (line.startsWith("---") || line.startsWith("+++")) {
-      color = "#f6c177";
-      bg = "rgba(225, 155, 56, 0.14)";
+      color = "#D3C2BA";
+      bg = "rgba(211, 194, 186, 0.08)";
     }
 
     return (
@@ -455,14 +456,14 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
             onClick={() => setActiveTab("diagnosis")}
           >
             <Cpu size={14} />
-            <span>AI Diagnostic Inspector</span>
+            <span>What&apos;s Happening</span>
             {analysis && (
               <span
                 className="badge badge-label"
                 style={{
                   fontSize: "0.66rem",
                   backgroundColor: activeTab === "diagnosis" ? "rgba(255,255,255,0.22)" : "var(--accent-soft)",
-                  color: activeTab === "diagnosis" ? "#FFFFFF" : "#9A5F0D",
+                  color: activeTab === "diagnosis" ? "#FFFFFF" : "var(--text-primary)",
                 }}
               >
                 Ready
@@ -475,7 +476,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
             onClick={() => setActiveTab("solution")}
           >
             <Wrench size={14} />
-            <span>Proposed Solution</span>
+            <span>Suggested Fix</span>
             {(analysis?.proposed_code_patch || (analysis?.implementation_steps && analysis.implementation_steps.length > 0) || analysis?.fix_target_file || analysis?.solution_summary || analysis?.patch_explanation) && (
               <span
                 className="badge badge-label"
@@ -495,7 +496,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
             onClick={() => setActiveTab("assist")}
           >
             <GitCompare size={14} />
-            <span>Duplicates &amp; Draft Reply</span>
+            <span>Similar Issues &amp; Reply</span>
           </button>
         </div>
 
@@ -738,7 +739,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginTop: "0.3rem", flexWrap: "wrap" }}>
                         <span className="badge" style={getPriorityStyle(analysis.priority)}>
-                          {analysis.priority}
+                          {formatPriorityLabel(analysis.priority)}
                         </span>
                         {renderTriageSourceBadge(analysis.triage_source)}
                       </div>
@@ -806,8 +807,8 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                       className="card"
                       style={{
                         padding: "1.15rem 1.3rem",
-                        backgroundColor: "#FFF7EA",
-                        border: "1px solid rgba(225, 155, 56, 0.35)",
+                        backgroundColor: "#F4ECE9",
+                        border: "1px solid var(--border-accent)",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.55rem", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -848,9 +849,9 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                     </div>
 
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "0.85rem" }}>
-                      <div className="card" style={{ padding: "0.95rem 1.05rem", borderLeft: "3px solid #3B82F6", background: "#FAF6F4" }}>
-                        <strong style={{ color: "#1D4ED8", fontSize: "0.82rem", display: "block", marginBottom: "0.45rem" }}>
-                          1. Reporter-Provided Claims
+                      <div className="card" style={{ padding: "0.95rem 1.05rem", borderLeft: "3px solid var(--accent-muted)", background: "#FAF6F4" }}>
+                        <strong style={{ color: "var(--text-primary)", fontSize: "0.82rem", display: "block", marginBottom: "0.45rem" }}>
+                          1. What the User Reported
                         </strong>
                         {(analysis.reporter_claims && analysis.reporter_claims.length > 0) ? (
                           <ul style={{ margin: 0, paddingLeft: "1.1rem", color: "var(--text-secondary)", fontSize: "0.79rem" }}>
@@ -898,8 +899,8 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                       </div>
 
                       <div className="card" style={{ padding: "0.95rem 1.05rem", borderLeft: "3px solid var(--accent-primary)", background: "#FAF6F4" }}>
-                        <strong style={{ color: "#9A5F0D", fontSize: "0.82rem", display: "block", marginBottom: "0.45rem" }}>
-                          3. AI Hypotheses (Unverified)
+                        <strong style={{ color: "var(--text-primary)", fontSize: "0.82rem", display: "block", marginBottom: "0.45rem" }}>
+                          3. Likely Explanations
                         </strong>
                         {analysis.ai_hypotheses && analysis.ai_hypotheses.length > 0 ? (
                           <ul style={{ margin: 0, paddingLeft: "1.1rem", color: "var(--text-secondary)", fontSize: "0.79rem" }}>
@@ -966,7 +967,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                         </span>
                       </div>
                       <div className="code-container" style={{ padding: "0.85rem 1rem", maxHeight: "200px" }}>
-                        <pre style={{ margin: 0, color: "#fca5a5" }}>{analysis.extracted_stack_trace}</pre>
+                        <pre style={{ margin: 0, color: "#EFE6E2" }}>{analysis.extracted_stack_trace}</pre>
                       </div>
                     </div>
                   )}
@@ -1095,7 +1096,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                       <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
                         {analysis.implementation_steps.map((step, idx) => (
                           <div key={idx} style={{ display: "flex", alignItems: "flex-start", gap: "0.6rem", fontSize: "0.825rem", color: "var(--text-primary)", lineHeight: 1.5 }}>
-                            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "20px", height: "20px", borderRadius: "50%", backgroundColor: "var(--accent-soft)", color: "#9A5F0D", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0, marginTop: "1px" }}>
+                            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "20px", height: "20px", borderRadius: "50%", backgroundColor: "var(--accent-soft)", color: "var(--text-primary)", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0, marginTop: "1px" }}>
                               {idx + 1}
                             </span>
                             <span>{step}</span>
@@ -1155,7 +1156,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                       </div>
 
                       <div className="code-container" style={{ padding: "0.85rem 1rem", maxHeight: "250px" }}>
-                        <pre style={{ margin: 0, color: "#93c5fd" }}>{analysis.verification_test_code}</pre>
+                        <pre style={{ margin: 0, color: "#EFE6E2" }}>{analysis.verification_test_code}</pre>
                       </div>
                     </div>
                   )}

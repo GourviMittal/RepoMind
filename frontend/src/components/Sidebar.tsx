@@ -160,14 +160,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }
                 onCloseMobile();
               }}
-              title="Issues & AI Triage"
+              title="Issues & AI Solutions"
             >
               <CircleDot size={16} style={{ flexShrink: 0 }} />
               {isOpen && (
                 <>
-                  <span className="sidebar-item-label">Issues & Triage</span>
+                  <span className="sidebar-item-label">Issues &amp; Fixes</span>
                   {selectedRepo && (
-                    <span className="sidebar-badge" style={{ backgroundColor: "rgba(99, 102, 241, 0.2)", color: "#a5b4fc" }}>
+                    <span className="sidebar-badge" style={{ backgroundColor: "var(--accent-soft)", color: "var(--text-primary)" }}>
                       {(selectedRepo.stored_issues_count !== undefined
                         ? selectedRepo.stored_issues_count
                         : selectedRepo.open_issues_count).toLocaleString()}
@@ -191,14 +191,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }
                 onCloseMobile();
               }}
-              title="Pull Requests & Diffs"
+              title="Code Updates & Pull Requests"
             >
               <GitPullRequest size={16} style={{ flexShrink: 0 }} />
               {isOpen && (
                 <>
                   <span className="sidebar-item-label">Pull Requests</span>
                   {selectedRepo && selectedRepo.stored_prs_count !== undefined && (
-                    <span className="sidebar-badge" style={{ backgroundColor: "rgba(139, 92, 246, 0.2)", color: "#c4b5fd" }}>
+                    <span className="sidebar-badge" style={{ backgroundColor: "var(--accent-soft)", color: "var(--text-primary)" }}>
                       {selectedRepo.stored_prs_count.toLocaleString()}
                     </span>
                   )}

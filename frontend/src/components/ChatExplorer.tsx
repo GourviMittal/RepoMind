@@ -543,21 +543,21 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
               <span style={{ fontSize: "0.85rem" }}>Loading conversation context...</span>
             </div>
           ) : detailError ? (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "1rem", backgroundColor: "rgba(239, 68, 68, 0.1)", border: "1px solid var(--error-color)", borderRadius: "var(--radius-sm)", color: "var(--error-color)", fontSize: "0.85rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "1rem", backgroundColor: "var(--danger-bg)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", color: "var(--danger-text)", fontSize: "0.85rem" }}>
               <AlertCircle size={16} />
               <span>{detailError}</span>
             </div>
           ) : !activeConversation || activeConversation.messages.length === 0 ? (
             /* Empty State with Suggested Prompts */
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", maxWidth: "560px", margin: "0 auto", textAlign: "center", padding: "2rem 1rem" }}>
-              <div style={{ width: "48px", height: "48px", borderRadius: "12px", backgroundColor: "rgba(99, 102, 241, 0.15)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent-primary)", marginBottom: "1rem" }}>
+              <div style={{ width: "48px", height: "48px", borderRadius: "12px", backgroundColor: "var(--accent-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent-primary-hover)", marginBottom: "1rem" }}>
                 <Sparkles size={24} />
               </div>
               <h3 style={{ fontSize: "1.1rem", fontWeight: 600, color: "var(--text-primary)", marginBottom: "0.4rem" }}>
-                RepoMind Code Intelligence Chat
+                Ask Anything About This Project
               </h3>
               <p style={{ fontSize: "0.825rem", color: "var(--text-muted)", lineHeight: 1.5, marginBottom: "1.5rem" }}>
-                Ask deep technical questions about your indexed codebase. Answers are grounded in real code chunks with verified citations, and your conversation history is preserved automatically.
+                Ask plain-English questions about how features work, where logic lives, or why something happens. Answers reference real project files and are saved automatically.
               </p>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", width: "100%" }}>
@@ -623,37 +623,37 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
                   { label: string; color: string; bg: string; border: string }
                 > = {
                   ai_answer: {
-                    label: "AI Grounded Answer",
+                    label: "Verified From Project Files",
                     color: "var(--success-text)",
                     bg: "var(--success-bg)",
                     border: "var(--success-border)",
                   },
                   partial_answer: {
-                    label: "Partial Evidence Answer",
+                    label: "Partial Answer",
                     color: "var(--warning-text)",
                     bg: "var(--warning-bg)",
                     border: "var(--warning-border)",
                   },
                   contradictory_evidence: {
-                    label: "Contradictory Evidence Detected",
+                    label: "Conflicting Details Found",
                     color: "var(--warning-text)",
                     bg: "var(--warning-bg)",
                     border: "var(--warning-border)",
                   },
                   retrieval_only: {
-                    label: "Code References Only (AI Unavailable)",
+                    label: "Matching Files Only",
                     color: "var(--warning-text)",
                     bg: "var(--warning-bg)",
                     border: "var(--warning-border)",
                   },
                   insufficient_evidence: {
-                    label: "Insufficient Code Evidence",
+                    label: "Not Enough Project Details",
                     color: "var(--text-muted)",
                     bg: "#FAF6F4",
                     border: "var(--border-color)",
                   },
                   provider_unavailable: {
-                    label: "AI Service Unavailable",
+                    label: "Assistant Temporarily Busy",
                     color: "var(--danger-text)",
                     bg: "var(--danger-bg)",
                     border: "var(--danger-border)",
@@ -685,8 +685,8 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
                           width: "28px",
                           height: "28px",
                           borderRadius: "50%",
-                          backgroundColor: isUser ? "var(--accent-primary)" : "rgba(99, 102, 241, 0.15)",
-                          color: isUser ? "#ffffff" : "var(--accent-primary)",
+                          backgroundColor: isUser ? "var(--accent-primary)" : "var(--accent-soft)",
+                          color: isUser ? "#ffffff" : "var(--accent-primary-hover)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
@@ -704,9 +704,9 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
                           backgroundColor: isUser
                             ? "var(--accent-primary)"
                             : responseMode === "provider_unavailable"
-                            ? "rgba(239, 68, 68, 0.08)"
+                            ? "var(--danger-bg)"
                             : responseMode === "retrieval_only" || responseMode === "contradictory_evidence" || responseMode === "partial_answer"
-                            ? "rgba(245, 158, 11, 0.05)"
+                            ? "var(--bg-workspace)"
                             : "var(--bg-secondary)",
                           color: isUser ? "#ffffff" : "var(--text-primary)",
                           padding: "0.75rem 1rem",
@@ -746,12 +746,12 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
                         <p style={{ margin: 0, whiteSpace: "pre-line" }}>{msg.content}</p>
 
                         {!isUser && missingAspects.length > 0 && responseMode !== "insufficient_evidence" && (
-                          <div style={{ marginTop: "0.55rem", fontSize: "0.75rem", color: "#f59e0b" }}>
-                            Missing / unverified aspects: {missingAspects.map((a) => a.replace(/_/g, " ")).join(", ")}
+                          <div style={{ marginTop: "0.55rem", fontSize: "0.75rem", color: "var(--warning-text)" }}>
+                            Could not verify: {missingAspects.map((a) => a.replace(/_/g, " ")).join(", ")}
                           </div>
                         )}
                         {!isUser && contradictions.length > 0 && (
-                          <div style={{ marginTop: "0.45rem", fontSize: "0.75rem", color: "#f59e0b" }}>
+                          <div style={{ marginTop: "0.45rem", fontSize: "0.75rem", color: "var(--warning-text)" }}>
                             {contradictions.join(" ")}
                           </div>
                         )}
@@ -772,7 +772,7 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
                                 </span>
                               )}
                               {responseMode === "partial_answer" && (
-                                <span style={{ fontSize: "0.7rem", color: "#f59e0b", display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                                <span style={{ fontSize: "0.7rem", color: "var(--warning-text)", display: "inline-flex", alignItems: "center", gap: "3px" }}>
                                   <AlertCircle size={11} /> Partial Coverage
                                 </span>
                               )}
@@ -839,18 +839,18 @@ export const ChatExplorer: React.FC<ChatExplorerProps> = ({
               {/* Streaming / Generation Spinner */}
               {sending && (
                 <div style={{ display: "flex", gap: "0.6rem", alignItems: "center", color: "var(--text-muted)", fontSize: "0.825rem" }}>
-                  <div style={{ width: "28px", height: "28px", borderRadius: "50%", backgroundColor: "rgba(99, 102, 241, 0.15)", color: "var(--accent-primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <div style={{ width: "28px", height: "28px", borderRadius: "50%", backgroundColor: "var(--accent-soft)", color: "var(--accent-primary-hover)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                     <Bot size={14} />
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", backgroundColor: "var(--bg-secondary)", padding: "0.6rem 0.9rem", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-color)" }}>
                     <Loader2 size={14} className="spin" color="var(--accent-primary)" />
-                    <span>Analyzing repository code and grounding answer...</span>
+                    <span>Reading project files to prepare your answer...</span>
                   </div>
                 </div>
               )}
 
               {sendError && (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.6rem", padding: "0.6rem 0.9rem", backgroundColor: "rgba(239, 68, 68, 0.1)", border: "1px solid var(--error-color)", borderRadius: "var(--radius-sm)", color: "var(--error-color)", fontSize: "0.8rem" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.6rem", padding: "0.6rem 0.9rem", backgroundColor: "var(--danger-bg)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", color: "var(--danger-text)", fontSize: "0.8rem" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                     <AlertCircle size={14} />
                     <span>{sendError}</span>

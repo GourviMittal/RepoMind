@@ -14,18 +14,51 @@ export interface FallbackBadgeInfo {
   isExternal: boolean;
 }
 
+export function formatPriorityLabel(priority?: string | null): string {
+  switch (priority) {
+    case "P0_CRITICAL":
+      return "Urgent";
+    case "P1_HIGH":
+      return "High Priority";
+    case "P2_MEDIUM":
+      return "Medium Priority";
+    case "P3_LOW":
+      return "Low Priority";
+    default:
+      return priority ? priority.replace(/_/g, " ") : "Reviewed";
+  }
+}
+
+export function formatCategoryLabel(category?: string | null): string {
+  switch (category) {
+    case "bug":
+      return "Bug / Error";
+    case "feature_request":
+      return "Feature Idea";
+    case "documentation":
+      return "Guide / Docs";
+    case "question":
+      return "Question";
+    case "enhancement":
+      return "Improvement";
+    case "security":
+      return "Safety & Security";
+    default:
+      return category ? category.replace(/_/g, " ") : "General";
+  }
+}
+
 /**
- * Normalizes internal engine identifiers into clean, user-facing labels
- * without exposing vendor-specific or implementation keywords.
+ * Normalizes internal engine identifiers into clean, plain-English labels.
  */
 export function sanitizeEngineLabel(raw?: string | null): string {
-  if (!raw) return "AI Engine";
+  if (!raw) return "AI Assistant";
   const lower = raw.toLowerCase().trim();
-  if (lower === "mixed") return "Hybrid Engine";
-  if (lower.includes("ollama")) return "Local Engine";
-  if (lower.includes("gemini")) return "Cloud Engine";
-  if (lower.includes("deterministic") || lower.includes("rule")) return "Static Engine";
-  return "AI Engine";
+  if (lower === "mixed") return "Smart Blend";
+  if (lower.includes("ollama")) return "Built-in Assistant";
+  if (lower.includes("gemini")) return "Smart AI";
+  if (lower.includes("deterministic") || lower.includes("rule")) return "Auto Check";
+  return "AI Assistant";
 }
 
 export function formatProviderSummary(
@@ -37,7 +70,7 @@ export function formatProviderSummary(
   const providersUsed = analysis.provider_info?.summary?.providers_used;
   if (analysis.llm_provider === "mixed" && providersUsed && providersUsed.length > 0) {
     const cleanLabels = Array.from(new Set(providersUsed.map((p) => sanitizeEngineLabel(p))));
-    return `Hybrid (${cleanLabels.join(" + ")})`;
+    return `Combined (${cleanLabels.join(" + ")})`;
   }
   return sanitizeEngineLabel(analysis.llm_provider);
 }
@@ -56,15 +89,15 @@ export function getFallbackBadgeInfo(
 
   if (failover) {
     return {
-      label: "Secondary Engine",
-      title: "Automatic failover completed one or more analysis stages.",
+      label: "Backup Mode",
+      title: "Automatically switched to backup mode so your answer stays available.",
       isExternal: false,
     };
   }
 
   return {
-    label: analysis.execution_status === "partial_fallback" ? "Partial Static Assist" : "Static Assist",
-    title: "One or more workflow stages used automated static code heuristics.",
+    label: analysis.execution_status === "partial_fallback" ? "Guided Summary" : "Auto Check",
+    title: "Used automated project checks alongside AI reasoning.",
     isExternal: false,
   };
 }
@@ -78,9 +111,9 @@ export function getArtifactProviderBadges(
   }
 
   const ordered: Array<{ key: "diagnosis" | "solution" | "patch"; label: string }> = [
-    { key: "diagnosis", label: "Diagnosis" },
-    { key: "solution", label: "Solution" },
-    { key: "patch", label: "Patch" },
+    { key: "diagnosis", label: "Summary" },
+    { key: "solution", label: "Plan" },
+    { key: "patch", label: "Code Fix" },
   ];
 
   const badges: ArtifactProviderBadge[] = [];

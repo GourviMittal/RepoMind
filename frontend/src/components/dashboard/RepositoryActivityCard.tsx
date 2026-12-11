@@ -137,7 +137,7 @@ export const RepositoryActivityCard: React.FC<RepositoryActivityCardProps> = ({
               <span style={{ fontWeight: 600 }}>{activeRepo.language}</span>
             )}
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
-              <Star size={12} color="#E19B38" fill="#E19B38" />
+              <Star size={12} color="var(--accent-primary)" fill="var(--accent-primary)" />
               {activeRepo.stargazers_count.toLocaleString()}
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>

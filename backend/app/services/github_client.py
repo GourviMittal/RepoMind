@@ -585,8 +585,9 @@ class GitHubClient:
                     "error": f"Pinned commit '{ref}' could not be verified on GitHub (status={status}).",
                 }
 
-            # 2. Automatic PR / closing-commit resolution for tracked issues
-            if issue_number and issue_number > 0:
+            # 2. Automatic PR / closing-commit resolution for tracked closed or unspecified-state issues
+            # Skip timeline/PR search on explicitly open issues to save redundant GitHub API round-trips.
+            if issue_number and issue_number > 0 and (issue_state or "").lower() != "open":
                 tl_status, tl = await _get(
                     f"{self.BASE_URL}/repos/{owner}/{repo}/issues/{issue_number}/timeline?per_page=100",
                     {"Accept": "application/vnd.github+json"},

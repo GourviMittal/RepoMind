@@ -24,59 +24,59 @@ const PIPELINE_STAGES = [
   {
     id: "ingest",
     step: "01",
-    title: "GitHub Ingestion",
-    badge: "Sync & Diffs",
+    title: "Add Project",
+    badge: "Import & Updates",
     icon: GitBranch,
-    summary: "Fetches repositories, open/closed issues, labels, pull requests, commits, and code diffs via duplicate-safe background jobs.",
+    summary: "Brings in your GitHub project details, open/closed issues, labels, and recent code updates automatically.",
     details: [
-      "Incremental & duplicate-safe issue and PR synchronization",
-      "Automatic extraction of resolved issue links from commit messages",
-      "Live job tracking with background status monitoring",
+      "Duplicate-safe background importing of issues and updates",
+      "Links reported issues directly to recent project changes",
+      "Live progress tracker with clear step-by-step status",
     ],
-    ctaLabel: "Open Repositories",
+    ctaLabel: "Open Projects",
     targetView: "repositories" as const,
   },
   {
     id: "index",
     step: "02",
-    title: "Hybrid Code Indexing",
-    badge: "Semantic + Full-Text",
+    title: "Smart Code Scan",
+    badge: "Meaning + Keywords",
     icon: Database,
-    summary: "Chunks repository source files with line-range provenance to power semantic code search and evidence-backed answers.",
+    summary: "Reads your project files and organizes them by topic so anyone can ask questions or look up features fast.",
     details: [
-      "Line-accurate source chunks with language & path metadata",
-      "Hybrid retrieval combining vector similarity and keyword ranking",
-      "Instant Ctrl+K / Cmd+K global command palette lookup",
+      "Pinpoints exact files and sections behind every answer",
+      "Understands both plain questions and specific keywords",
+      "Instant Ctrl+K / Cmd+K search across the entire project",
     ],
-    ctaLabel: "Search Codebase",
+    ctaLabel: "Search Project",
     targetView: "search" as const,
   },
   {
     id: "arch",
     step: "03",
-    title: "Architecture Graph",
-    badge: "AST & Mermaid",
+    title: "Visual Project Map",
+    badge: "Interactive Diagrams",
     icon: Network,
-    summary: "Extracts modules, routes, classes, and database models into interactive Mermaid diagrams with versioned snapshot diffs.",
+    summary: "Turns complex folders and files into easy-to-read visual diagrams showing how parts of the app connect.",
     details: [
-      "10 diagram types including System, API, Sequence, and DB ER views",
-      "Click any diagram node to inspect dependencies and source lines",
-      "Compare architecture snapshots across commits to spot structural shifts",
+      "Multiple clear views covering overview, APIs, flows, and data",
+      "Click any box to see what it does and where it lives",
+      "Compare snapshots over time to spot major changes",
     ],
-    ctaLabel: "Explore Diagrams",
+    ctaLabel: "Explore Maps",
     targetView: "architecture" as const,
   },
   {
     id: "triage",
     step: "04",
-    title: "AI Issue Triage",
-    badge: "Root Cause & Patches",
+    title: "Plain-English Fixes",
+    badge: "Summary & Solutions",
     icon: Sparkles,
-    summary: "Separates reporter claims from verified repository code facts to diagnose root causes, suggest patches, and draft replies.",
+    summary: "Explains what an issue actually means, checks real project files to verify the cause, and proposes next steps.",
     details: [
-      "4-way evidence breakdown with file & line citations",
-      "Automated patch synthesis and regression test generation",
-      "Duplicate issue detection and maintainer draft reply assistant",
+      "Clear breakdown separating user reports from verified facts",
+      "Ready-to-review code solutions and checks when applicable",
+      "Duplicate detection and pre-written helpful reply drafts",
     ],
     ctaLabel: "Inspect Issues",
     targetView: "issues" as const,
@@ -97,9 +97,9 @@ export const ArchitecturePreviewSection: React.FC<ArchitecturePreviewSectionProp
     <section className="reveal-stagger-2">
       <div className="dashboard-section-header">
         <div>
-          <h2 className="dashboard-section-title">System Architecture &amp; Intelligence Pipeline</h2>
+          <h2 className="dashboard-section-title">How RepoMind Helps Your Team</h2>
           <p className="dashboard-section-subtitle">
-            Explore how RepoMind transforms raw repositories into grounded architecture maps and actionable issue triage.
+            See how RepoMind turns technical GitHub projects into visual maps, plain-English insights, and clear solutions.
           </p>
         </div>
 
@@ -133,14 +133,14 @@ export const ArchitecturePreviewSection: React.FC<ArchitecturePreviewSectionProp
               y1="13"
               x2="800"
               y2="13"
-              stroke="#E19B38"
+              stroke="var(--accent-primary)"
               strokeWidth="2"
               className="pipeline-flow-line"
             />
             <circle cx="0" cy="13" r="4" fill="#2A1C17" />
-            <circle cx="266" cy="13" r="4" fill="#E19B38" />
-            <circle cx="533" cy="13" r="4" fill="#E19B38" />
-            <circle cx="800" cy="13" r="4" fill="#1F8A5B" />
+            <circle cx="266" cy="13" r="4" fill="#5C443B" />
+            <circle cx="533" cy="13" r="4" fill="#847772" />
+            <circle cx="800" cy="13" r="4" fill="#2A1C17" />
           </svg>
         </div>
 

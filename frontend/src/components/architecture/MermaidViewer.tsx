@@ -349,7 +349,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
           <div className="arch-toolbar-sep" />
 
           <button className="arch-icon-btn" onClick={handleCopyCode} title="Copy Mermaid Code">
-            {copiedCode ? <Check size={15} style={{ color: "#10b981" }} /> : <Copy size={15} />}
+            {copiedCode ? <Check size={15} style={{ color: "var(--success)" }} /> : <Copy size={15} />}
           </button>
           <button
             className={`arch-icon-btn ${showCode ? "active" : ""}`}

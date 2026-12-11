@@ -19,9 +19,9 @@ function getGreeting(): string {
 }
 
 const AVATAR_TONES = [
-  { bg: "#E19B38", fg: "#FFFFFF" },
+  { bg: "#5C443B", fg: "#FFFFFF" },
   { bg: "#2A1C17", fg: "#FFFFFF" },
-  { bg: "#B19991", fg: "#FFFFFF" },
+  { bg: "#847772", fg: "#FFFFFF" },
   { bg: "#D3C2BA", fg: "#2A1C17" },
 ];
 
@@ -63,7 +63,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {getGreeting()}, {displayName}!
         </h1>
         <p className="greeting-subtitle">
-          Here&apos;s what&apos;s happening across your repositories today.
+          Here&apos;s an easy overview of your connected projects, open questions, and latest solutions.
         </p>
       </div>
 

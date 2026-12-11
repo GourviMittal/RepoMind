@@ -470,8 +470,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       Grounded • {explanation.citations.length} Citations
                     </span>
                   ) : (
-                    <span className="badge" style={{ fontSize: "0.725rem", backgroundColor: "rgba(245, 158, 11, 0.15)", color: "#fbbf24", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
-                      Limited Evidence
+                    <span className="badge badge-warning" style={{ fontSize: "0.725rem" }}>
+                      Partial Details
                     </span>
                   )}
                 </div>
@@ -505,7 +505,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         <div key={idx} className="ai-citation-card">
                           <div className="ai-citation-meta">
                             <span className="citation-path">
-                              <FileCode size={13} color="#818cf8" />
+                              <FileCode size={13} color="var(--accent-primary-hover)" />
                               <strong>{cite.file_path}</strong>
                               <span className="citation-lines">L{cite.start_line}-L{cite.end_line}</span>
                             </span>
@@ -519,7 +519,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                                 onClick={() => copyCitation(cite.snippet, idx)}
                                 title="Copy code snippet"
                               >
-                                {isCopied ? <Check size={12} color="#34d399" /> : <Copy size={12} />}
+                                {isCopied ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
                               </button>
                             </div>
                           </div>
@@ -538,12 +538,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* AI Explaining Loader */}
           {explaining && (
             <div className="command-palette-loading-state">
-              <Loader2 size={24} className="spinner" style={{ color: "#818cf8", marginBottom: "0.75rem" }} />
+              <Loader2 size={24} className="spinner" style={{ color: "var(--accent-primary-hover)", marginBottom: "0.75rem" }} />
               <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "0.9rem" }}>
-                Synthesizing Grounded Code Explanation...
+                Writing Clear Explanation...
               </div>
               <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                Retrieving verified code chunks and citing line ranges
+                Finding relevant project files to back up the answer
               </span>
             </div>
           )}
@@ -590,12 +590,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     setQuery("authentication token validation");
                   }}
                 >
-                  <div className="guide-icon-box" style={{ background: "rgba(99, 102, 241, 0.15)", color: "#818cf8" }}>
+                  <div className="guide-icon-box" style={{ background: "var(--accent-soft)", color: "var(--text-primary)" }}>
                     <FileCode size={15} />
                   </div>
                   <div>
-                    <div className="guide-item-title">Semantic Code Search</div>
-                    <div className="guide-item-desc">Find implementations by concept (e.g. "JWT auth", "diff parser")</div>
+                    <div className="guide-item-title">Smart Code Search</div>
+                    <div className="guide-item-desc">Find features by plain words (e.g. &quot;login check&quot;, &quot;email alert&quot;)</div>
                   </div>
                 </div>
                 <div
@@ -605,12 +605,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     setQuery("KeyError");
                   }}
                 >
-                  <div className="guide-icon-box" style={{ background: "rgba(245, 158, 11, 0.15)", color: "#fbbf24" }}>
+                  <div className="guide-icon-box" style={{ background: "var(--bg-workspace)", color: "var(--accent-primary-hover)" }}>
                     <Lightbulb size={15} />
                   </div>
                   <div>
-                    <div className="guide-item-title">AI Investigations History</div>
-                    <div className="guide-item-desc">Search past root-cause diagnoses, bug priorities & hypotheses</div>
+                    <div className="guide-item-title">Saved AI Answers</div>
+                    <div className="guide-item-desc">Search past problem explanations, priorities &amp; solutions</div>
                   </div>
                 </div>
                 <div
@@ -620,12 +620,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     setQuery("fastapi");
                   }}
                 >
-                  <div className="guide-icon-box" style={{ background: "rgba(52, 211, 153, 0.15)", color: "#34d399" }}>
+                  <div className="guide-icon-box" style={{ background: "var(--success-bg)", color: "var(--success-text)" }}>
                     <FolderGit2 size={15} />
                   </div>
                   <div>
-                    <div className="guide-item-title">Repositories & Issues</div>
-                    <div className="guide-item-desc">Search synchronized projects, open issues, and pull requests</div>
+                    <div className="guide-item-title">Projects &amp; Issues</div>
+                    <div className="guide-item-desc">Search connected projects, open questions, and updates</div>
                   </div>
                 </div>
               </div>
@@ -635,8 +635,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* Loading Indicator */}
           {loading && !results && !explanation && !explaining && (
             <div className="command-palette-loading-state">
-              <Loader2 size={24} className="spinner" style={{ color: "#818cf8", marginBottom: "0.5rem" }} />
-              <span>Scanning codebase, investigations, and repository metadata...</span>
+              <Loader2 size={24} className="spinner" style={{ color: "var(--accent-primary-hover)", marginBottom: "0.5rem" }} />
+              <span>Searching projects, saved explanations, and files...</span>
             </div>
           )}
 
@@ -647,8 +647,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <div className="empty-title">No results found for "{query}"</div>
               <div className="empty-subtitle">
                 {searchMode === "code"
-                  ? "No matching code chunks found. Ensure the repository has been indexed via 'Index Code'."
-                  : "No matching items found in your synchronized projects."}
+                  ? "No matching files found yet. Try clicking 'Scan Code' on your project first."
+                  : "No matching items found in your connected projects."}
               </div>
               <button
                 type="button"
@@ -670,7 +670,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 <div className="command-category-group">
                   <div className="command-category-header">
                     <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                      <FileCode size={13} color="#818cf8" />
+                      <FileCode size={13} color="var(--accent-primary-hover)" />
                       SOURCE CODE MATCHES
                     </span>
                     <span className="category-count">{results.code_chunks.length}</span>
@@ -743,7 +743,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 <div className="command-category-group">
                   <div className="command-category-header">
                     <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                      <Lightbulb size={13} color="#fbbf24" />
+                      <Lightbulb size={13} color="var(--accent-primary-hover)" />
                       PREVIOUS AI INVESTIGATIONS
                     </span>
                     <span className="category-count">{results.investigations.length}</span>
@@ -859,7 +859,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         <div className="result-meta">
                           {repo.stargazers_count > 0 && (
                             <span className="result-stars" title={`${repo.stargazers_count} stars`}>
-                              <Star size={12} fill="#eab308" color="#eab308" />
+                              <Star size={12} fill="var(--accent-primary)" color="var(--accent-primary)" />
                               <span>{repo.stargazers_count}</span>
                             </span>
                           )}
@@ -908,7 +908,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                                 Open
                               </span>
                             ) : (
-                              <span className="badge" style={{ fontSize: "0.65rem", padding: "1px 5px", backgroundColor: "rgba(100, 116, 139, 0.2)", color: "#94a3b8" }}>
+                              <span className="badge badge-label" style={{ fontSize: "0.65rem", padding: "1px 5px" }}>
                                 Closed
                               </span>
                             )}
@@ -956,7 +956,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           <div className="result-secondary-line">
                             <span className="repo-owner-tag">{pr.repository_name}</span>
                             {pr.is_merged ? (
-                              <span className="badge badge-label" style={{ fontSize: "0.65rem", padding: "1px 5px", backgroundColor: "rgba(168, 85, 247, 0.2)", color: "#c084fc" }}>
+                              <span className="badge badge-merged" style={{ fontSize: "0.65rem", padding: "1px 5px" }}>
                                 Merged
                               </span>
                             ) : pr.state === "open" ? (
@@ -964,7 +964,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                                 Open
                               </span>
                             ) : (
-                              <span className="badge" style={{ fontSize: "0.65rem", padding: "1px 5px", backgroundColor: "rgba(100, 116, 139, 0.2)", color: "#94a3b8" }}>
+                              <span className="badge badge-label" style={{ fontSize: "0.65rem", padding: "1px 5px" }}>
                                 Closed
                               </span>
                             )}
