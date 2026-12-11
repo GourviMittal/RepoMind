@@ -2453,7 +2453,11 @@ async def root_cause_investigation_node(
                     ),
                     None,
                 )
-                chosen = mentioned_chunk or (non_test_code[0] if covers else None)
+                chosen = mentioned_chunk or (
+                    non_test_code[0]
+                    if (covers or parsed.get("category") in ("bug", "feature_request", "improvement"))
+                    else None
+                )
                 if chosen is not None:
                     c_lines = [ln for ln in (chosen.get("content") or "").splitlines() if ln.strip()]
                     citations = [
@@ -3315,6 +3319,12 @@ async def _resolve_target_baselines(
                 tree_truncated = bool(tree_meta.get("truncated", False))
                 tree_entries = tree_meta.get("tree")
                 commit_sha = pinned_sha or tree_meta.get("sha")
+                if tree_truncated and not strict_historical and hasattr(github_client, "_get_tree_via_git"):
+                    git_tree = github_client._get_tree_via_git(owner, repo)
+                    if git_tree:
+                        tree_entries = git_tree
+                        tree_truncated = False
+                        commit_sha = pinned_sha
             elif strict_historical:
                 for norm_path in missing_paths:
                     baselines[norm_path] = TargetFileBaseline(
@@ -3448,8 +3458,10 @@ def _build_patch_source_context(
             for cit in citations:
                 if isinstance(cit, dict) and cit.get("file_path"):
                     if norm_tf in normalize_file_path(cit.get("file_path")) or normalize_file_path(cit.get("file_path")) in norm_tf:
-                        s_ln = max(1, int(cit.get("line_start") or 1) - 18)
-                        e_ln = min(total_lines, int(cit.get("line_end") or cit.get("line_start") or s_ln) + 25)
+                        s_raw = cit.get("start_line") or cit.get("line_start") or 1
+                        e_raw = cit.get("end_line") or cit.get("line_end") or s_raw
+                        s_ln = max(1, int(s_raw) - 18)
+                        e_ln = min(total_lines, int(e_raw) + 25)
                         windows.append((s_ln, e_ln))
 
             for ch in matching_chunks[:5]:
@@ -3889,18 +3901,33 @@ async def generate_patch_node(
                 "provider_info": provider_info,
             }
 
-    # 2. Find matching baseline source for the target files
+    # 2. Find matching baseline source for the target files (resolving partial paths to canonical evidence paths)
     active_targets = target_files if target_files else ([target_file] if target_file else [])
-    grounded_targets = [
-        tf for tf in active_targets
-        if any(
-            c.get("file_path") and (
-                tf.replace("\\", "/").lstrip("/") in c.get("file_path").replace("\\", "/").lstrip("/") or
-                c.get("file_path").replace("\\", "/").lstrip("/") in tf.replace("\\", "/").lstrip("/")
-            )
-            for c in evidence
+    grounded_targets: list[str] = []
+    for tf in active_targets:
+        norm_tf = normalize_file_path(tf)
+        if not norm_tf:
+            continue
+        exact_match = next(
+            (c.get("file_path") for c in evidence if c.get("file_path") and normalize_file_path(c.get("file_path")) == norm_tf),
+            None,
         )
-    ]
+        if exact_match:
+            if exact_match not in grounded_targets:
+                grounded_targets.append(exact_match)
+            continue
+        suffix_matches = list(dict.fromkeys(
+            c.get("file_path") for c in evidence
+            if c.get("file_path") and (
+                normalize_file_path(c.get("file_path")).endswith("/" + norm_tf)
+                or norm_tf in normalize_file_path(c.get("file_path"))
+                or normalize_file_path(c.get("file_path")) in norm_tf
+            )
+        ))
+        if suffix_matches:
+            canon = suffix_matches[0]
+            if canon not in grounded_targets:
+                grounded_targets.append(canon)
 
     # If no target file is grounded in repository evidence, refuse to generate blind patch
     if not grounded_targets:
@@ -3937,6 +3964,14 @@ async def generate_patch_node(
         evidence,
         github_client=github_client,
     )
+    if baselines and not tree_truncated:
+        complete_targets = [
+            tf for tf in grounded_targets
+            if baselines.get(normalize_file_path(tf)) and baselines[normalize_file_path(tf)].is_complete
+        ]
+        if complete_targets:
+            grounded_targets = complete_targets
+
     if tree_truncated or (baselines and any(not baselines.get(normalize_file_path(tf), TargetFileBaseline(tf, "", b"", [], False, "none")).is_complete for tf in grounded_targets)):
         incomplete_reasons = [
             f"{tf}: {baselines[normalize_file_path(tf)].rejection_reason}"

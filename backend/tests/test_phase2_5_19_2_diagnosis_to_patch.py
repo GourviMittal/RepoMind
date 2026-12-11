@@ -842,3 +842,72 @@ async def test_live_github_evidence_recovers_truncated_tree_via_git_cli(isolated
 
     out = await initial_code_retrieval_node(state, isolated_db, _EmptyRAG(), github_client=_TruncatedGitHub())
     assert any(c["file_path"] == "app/health.py" for c in out["evidence"])
+
+
+@pytest.mark.asyncio
+async def test_partial_target_path_resolves_to_canonical_evidence_path_for_patch(isolated_db):
+    from app.services.github_client import compute_git_blob_sha
+
+    src_bytes = b"def pop_ctx():\n    return None\n"
+    blob_sha = compute_git_blob_sha(src_bytes)
+
+    class _GitHubMock:
+        async def get_repository_tree_with_metadata(self, owner: str, repo: str, default_branch: str = "main"):
+            return {
+                "truncated": False,
+                "sha": "head_canon",
+                "tree": [{"path": "src/flask/ctx.py", "type": "blob", "sha": blob_sha}],
+            }
+
+        async def get_file_content_bytes(self, owner: str, repo: str, path: str, ref: str = "HEAD"):
+            if path != "src/flask/ctx.py":
+                return None, "file_not_found"
+            return src_bytes, None
+
+    class _PatchLLM:
+        async def generate(self, prompt, **kwargs):
+            payload = {
+                "target_file": "src/flask/ctx.py",
+                "can_safely_patch": True,
+                "edits": [{
+                    "file_path": "src/flask/ctx.py",
+                    "start_line_hint": 1,
+                    "original_code": "def pop_ctx():\n    return None",
+                    "replacement_code": "def pop_ctx():\n    return True",
+                }],
+                "unified_diff": None,
+                "patch_explanation": "Return True from pop_ctx.",
+            }
+            return LLMResponse(
+                content=json.dumps(payload),
+                parsed_json=payload,
+                provider="gemini",
+                model="gemini-3.5-flash-lite",
+                latency_seconds=0.05,
+                attempts=[],
+            )
+
+    state = {
+        "repository_id": 1,
+        "repository_full_name": "pallets/flask",
+        "execution_mode": "live",
+        "baseline_resolution": {"commit_sha": "head_canon", "source": "repository_head", "strict_historical": False},
+        "evidence": [{
+            "id": 1,
+            "file_path": "src/flask/ctx.py",
+            "start_line": 1,
+            "end_line": 2,
+            "content": "def pop_ctx():\n    return None",
+        }],
+        "solution": {
+            "recommended_solution": "Update pop_ctx",
+            "target_files": ["flask/ctx.py"],
+            "implementation_steps": ["1. Return True"],
+        },
+        "node_provenance": {},
+        "provider_info": {"steps": {}},
+    }
+
+    out = await generate_patch_node(state, _PatchLLM(), db=isolated_db, github_client=_GitHubMock())
+    assert out["patch"]["can_safely_patch"] is True
+    assert "src/flask/ctx.py" in (out["patch"]["unified_diff"] or "")
