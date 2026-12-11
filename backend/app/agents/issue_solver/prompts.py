@@ -101,6 +101,7 @@ Investigate the issue based strictly on repository evidence:
    - If this is a question or documentation request: Provide the technical answer or describe the current implementation/documentation state based on evidence. Do NOT invent a software failure.
    - If retrieved repository source code does not establish the failure mechanism (for example, key source methods are missing or omitted from the prompt), set `"is_confirmed": false`, state plainly what cannot be confirmed, and list the missing files/functions in `"uncertainties"`.
 2. Cite exact file paths and line ranges from the retrieved evidence above:
+   - For ALL issue categories (including `feature_request`, `improvement`, `question`, and `documentation`), whenever `Retrieved Repository Code Context` contains relevant source files, include at least one exact citation in `"supporting_citations"` pointing to those shown lines.
    - Cite ONLY blocks whose source code lines are actually shown above. Do NOT cite `[Content omitted ...]` notices or `[NOT AVAILABLE ...]` entries, and NEVER fabricate or paraphrase code in `"snippet"` — copy contiguous lines verbatim from the shown block.
    - If implementation files (`src/` / main modules) are missing from the shown context, do NOT guess their internals; report the gap in `"uncertainties"`.
 3. Classify category (bug, feature_request, improvement, question, documentation).

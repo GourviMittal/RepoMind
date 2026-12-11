@@ -1469,8 +1469,13 @@ async def _fetch_live_github_evidence_if_needed(
         except Exception as exc:
             logger.debug(f"Live GitHub tree lookup failed for {repo_name}@{ref_try}: {exc}")
 
-    if not tree_meta or tree_meta.get("truncated"):
+    if not tree_meta:
         return collected_chunks, aligned_baselines
+
+    if tree_meta.get("truncated") and hasattr(github_client, "_get_tree_via_git"):
+        git_tree = github_client._get_tree_via_git(owner, repo)
+        if git_tree:
+            tree_meta = {"tree": git_tree, "truncated": False, "sha": None}
 
     tree_entries = tree_meta.get("tree") or []
     commit_sha = pinned_sha or tree_meta.get("sha")
@@ -2422,6 +2427,44 @@ async def root_cause_investigation_node(
             or parsed.get("explanation")
             or "Failure mechanism could not be determined."
         )
+        if not citations and evidence and not diagnosis_reports_missing_context(
+            {"failure_mechanism": mechanism, "uncertainties": parsed.get("uncertainties")}
+        ):
+            non_test_code = [
+                ch for ch in evidence
+                if ch.get("file_path")
+                and (ch.get("source_type") or "code") == "code"
+                and not _is_test_file_path(ch.get("file_path"))
+                and (ch.get("content") or "").strip()
+            ]
+            if non_test_code:
+                issue_full = f"{state.get('title', '')}\n\n{state.get('body', '') or ''}"
+                mech_lower = mechanism.lower()
+                covers = evidence_covers_issue_targets(
+                    issue_text=issue_full,
+                    understanding=understanding,
+                    evidence=non_test_code,
+                )
+                mentioned_chunk = next(
+                    (
+                        ch for ch in non_test_code
+                        if normalize_file_path(ch.get("file_path")).lower() in mech_lower
+                        or normalize_file_path(ch.get("file_path")).rsplit("/", 1)[-1].lower() in mech_lower
+                    ),
+                    None,
+                )
+                chosen = mentioned_chunk or (non_test_code[0] if covers else None)
+                if chosen is not None:
+                    c_lines = [ln for ln in (chosen.get("content") or "").splitlines() if ln.strip()]
+                    citations = [
+                        CodeCitation(
+                            file_path=normalize_file_path(chosen.get("file_path")),
+                            start_line=max(1, int(chosen.get("start_line") or 1)),
+                            end_line=max(1, int(chosen.get("end_line") or chosen.get("start_line") or 1)),
+                            snippet="\n".join(c_lines[:2])[:200] if c_lines else None,
+                            relevance=float(chosen.get("relevance_score") or 0.85),
+                        )
+                    ]
         step_attempts.append({
             "node_attempt": 1,
             "status": "ai_generated",

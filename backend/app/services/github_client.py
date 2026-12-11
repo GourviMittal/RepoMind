@@ -432,19 +432,24 @@ class GitHubClient:
         async with httpx.AsyncClient(timeout=25.0, trust_env=False) as client:
             url = f"{self.BASE_URL}/repos/{owner}/{repo}/git/trees/{default_branch}?recursive=1"
             response = await client.get(url, headers=self.headers)
-            if response.status_code == 404 and default_branch == "main":
-                # Fallback to master
-                url_master = f"{self.BASE_URL}/repos/{owner}/{repo}/git/trees/master?recursive=1"
-                response = await client.get(url_master, headers=self.headers)
+            if response.status_code == 404 and default_branch in ("HEAD", "main"):
+                for fb_branch in (["main", "master"] if default_branch == "HEAD" else ["master"]):
+                    url_fb = f"{self.BASE_URL}/repos/{owner}/{repo}/git/trees/{fb_branch}?recursive=1"
+                    response = await client.get(url_fb, headers=self.headers)
+                    if response.status_code != 404:
+                        break
             elif response.status_code == 401 and "Authorization" in self.headers:
                 # If authentication failed due to invalid token, retry unauthenticated for public repos
                 unauth_headers = {k: v for k, v in self.headers.items() if k != "Authorization"}
                 response = await client.get(url, headers=unauth_headers)
-                if response.status_code == 404 and default_branch == "main":
-                    url_master = f"{self.BASE_URL}/repos/{owner}/{repo}/git/trees/master?recursive=1"
-                    response = await client.get(url_master, headers=unauth_headers)
+                if response.status_code == 404 and default_branch in ("HEAD", "main"):
+                    for fb_branch in (["main", "master"] if default_branch == "HEAD" else ["master"]):
+                        url_fb = f"{self.BASE_URL}/repos/{owner}/{repo}/git/trees/{fb_branch}?recursive=1"
+                        response = await client.get(url_fb, headers=unauth_headers)
+                        if response.status_code != 404:
+                            break
 
-            if response.status_code == 403 and default_branch in ("main", "master", "HEAD"):
+            if response.status_code in (403, 429) and default_branch in ("main", "master", "HEAD"):
                 # REST API rate limited on default branch - fall back to Git CLI shallow metadata
                 git_tree = self._get_tree_via_git(owner, repo)
                 if git_tree:

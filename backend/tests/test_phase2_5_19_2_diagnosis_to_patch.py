@@ -747,3 +747,98 @@ async def test_crlf_github_file_does_not_trigger_false_db_drift():
     baselines, _ = await _resolve_target_baselines(["win.py"], state, db_evidence, github_client=_CRLFGitHub())
     assert baselines["win.py"].is_complete is True
     assert baselines["win.py"].rejection_reason is None
+
+
+@pytest.mark.asyncio
+async def test_feature_request_with_matching_evidence_gets_grounded_citation_and_solution(isolated_db):
+    from app.agents.issue_solver.nodes import root_cause_investigation_node, validate_evidence_node
+
+    class _FeatureRootCauseLLM:
+        async def generate(self, prompt, **kwargs):
+            payload = {
+                "category": "feature_request",
+                "priority": "P3_LOW",
+                "priority_rationale": "Enhancement request",
+                "confidence": 0.9,
+                "failure_mechanism": "The router in app/routes.py currently handles only GET requests; adding POST support requires updating register_route.",
+                "code_path": "app/routes.py:register_route",
+                "supporting_citations": [],
+                "uncertainties": [],
+                "is_confirmed": True,
+            }
+            return LLMResponse(
+                content=json.dumps(payload),
+                parsed_json=payload,
+                provider="gemini",
+                model="gemini-3.5-flash-lite",
+                latency_seconds=0.05,
+                attempts=[],
+            )
+
+    state = {
+        "repository_id": 1,
+        "issue_number": 42,
+        "title": "Support POST in register_route",
+        "body": "Please add POST support in `app/routes.py`",
+        "understanding": {
+            "problem_description": "Support POST in register_route",
+            "technical_terms": ["register_route"],
+            "suspected_components": ["app/routes.py"],
+        },
+        "evidence": [{
+            "id": 1,
+            "repository_id": 1,
+            "file_path": "app/routes.py",
+            "start_line": 1,
+            "end_line": 5,
+            "source_type": "code",
+            "content": "def register_route(path):\n    return ('GET', path)\n",
+        }],
+        "node_provenance": {},
+        "provider_info": {"steps": {}},
+    }
+
+    rc_out = await root_cause_investigation_node(state, _FeatureRootCauseLLM())
+    assert len(rc_out["root_cause"]["supporting_citations"]) == 1
+
+    val_out = await validate_evidence_node({**state, "root_cause": rc_out["root_cause"]})
+    assert val_out["evidence_validation"]["is_sufficient"] is True
+    assert val_out["evidence_validation"]["grounding_status"] == "VERIFIED"
+
+
+@pytest.mark.asyncio
+async def test_live_github_evidence_recovers_truncated_tree_via_git_cli(isolated_db):
+    from app.agents.issue_solver.nodes import initial_code_retrieval_node
+    from app.services.github_client import compute_git_blob_sha
+
+    src_bytes = b"def health():\n    return {'ok': True}\n"
+    blob_sha = compute_git_blob_sha(src_bytes)
+
+    class _TruncatedGitHub:
+        async def get_repository_tree_with_metadata(self, owner: str, repo: str, default_branch: str = "main"):
+            return {"truncated": True, "sha": "head1", "tree": []}
+
+        def _get_tree_via_git(self, owner: str, repo: str):
+            return [{"path": "app/health.py", "type": "blob", "sha": blob_sha}]
+
+        async def get_file_content_bytes(self, owner: str, repo: str, path: str, ref: str = "HEAD"):
+            return src_bytes, None
+
+    state = {
+        "issue_id": 99,
+        "repository_id": 1,
+        "issue_number": 7,
+        "title": "Update health check",
+        "body": "See `app/health.py`",
+        "repository_full_name": "acme/web",
+        "execution_mode": "live",
+        "baseline_resolution": {"commit_sha": None, "source": "head_unavailable", "strict_historical": False},
+        "understanding": {
+            "problem_description": "Update health check",
+            "technical_terms": ["health"],
+            "suspected_components": ["app/health.py"],
+        },
+    }
+
+    out = await initial_code_retrieval_node(state, isolated_db, _EmptyRAG(), github_client=_TruncatedGitHub())
+    assert any(c["file_path"] == "app/health.py" for c in out["evidence"])

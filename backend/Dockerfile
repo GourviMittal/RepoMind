@@ -7,9 +7,10 @@ ENV PYTHONPATH=/app/backend
 
 WORKDIR /app
 
-# Install runtime dependencies for healthchecks and builds
+# Install runtime dependencies for healthchecks, builds, and GitHub CLI tree fallback
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    git \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy and install Python dependencies (cached build layer)
