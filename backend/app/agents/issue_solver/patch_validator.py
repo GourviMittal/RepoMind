@@ -1053,6 +1053,12 @@ def compile_edits_to_unified_diff(
                 if orig_lines[i : i + m] == orig_block
             ]
             if not candidates:
+                orig_block_rstrip = [ln.rstrip() for ln in orig_block]
+                candidates = [
+                    i for i in range(len(orig_lines) - m + 1)
+                    if [ln.rstrip() for ln in orig_lines[i : i + m]] == orig_block_rstrip
+                ]
+            if not candidates:
                 return None, [], f"original_code not found verbatim in authoritative baseline '{norm_fp}'."
 
             chosen_idx = candidates[0]

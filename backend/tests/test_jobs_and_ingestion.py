@@ -502,3 +502,62 @@ async def test_failed_pull_request_sync_preserves_existing_records_and_fails_job
     assert db_session.query(Issue).filter(
         Issue.repository_id == repo_id
     ).count() == 0
+
+
+@pytest.mark.asyncio
+async def test_ingestion_passes_configured_max_pages_and_runs_concurrently(db_session, test_user, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "INGESTION_MAX_PAGES", 5)
+    job = IngestionJob(
+        user_id=test_user.id,
+        repository_name="testowner/bounded",
+        status="pending",
+    )
+    db_session.add(job)
+    db_session.commit()
+    job_id = job.id
+
+    mock_client = MagicMock(spec=GitHubClient)
+    mock_client.get_repository = AsyncMock(return_value={
+        "id": 445566,
+        "full_name": "testowner/bounded",
+        "name": "bounded",
+        "owner": {"login": "testowner"},
+        "html_url": "https://github.com/testowner/bounded",
+        "open_issues_count": 0,
+    })
+    mock_client.get_issues = AsyncMock(return_value=[])
+    mock_client.get_pull_requests = AsyncMock(return_value=[])
+
+    with patch("app.services.ingestion_service.SessionLocal", return_value=db_session):
+        await IngestionService(github_client=mock_client).run_ingestion_job(job_id)
+
+    mock_client.get_issues.assert_awaited_once_with("testowner", "bounded", max_pages=5, per_page=100)
+    mock_client.get_pull_requests.assert_awaited_once_with("testowner", "bounded", max_pages=5, per_page=100)
+
+
+def test_stale_ingestion_job_recovered_before_readding_repository(client, auth_headers, db_session, test_user):
+    from datetime import datetime, timedelta, timezone
+
+    stale_job = IngestionJob(
+        user_id=test_user.id,
+        repository_name="pallets/flask",
+        status="running",
+        started_at=datetime.now(timezone.utc) - timedelta(minutes=30),
+    )
+    db_session.add(stale_job)
+    db_session.commit()
+    stale_job_id = stale_job.id
+
+    with patch("app.routers.repositories.IngestionService.run_ingestion_job", new_callable=AsyncMock):
+        res = client.post(
+            "/api/repositories",
+            headers=auth_headers,
+            json={"repo_url_or_name": "pallets/flask"},
+        )
+
+    assert res.status_code == 202
+    refreshed_stale = db_session.query(IngestionJob).filter(IngestionJob.id == stale_job_id).one()
+    assert refreshed_stale.status == "failed"
+    assert "interrupted" in (refreshed_stale.error_message or "").lower()

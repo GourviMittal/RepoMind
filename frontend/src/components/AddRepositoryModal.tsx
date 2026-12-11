@@ -52,10 +52,12 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
 
   const startPolling = (jobId: number) => {
     if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    let consecutiveErrors = 0;
 
     pollTimerRef.current = window.setInterval(async () => {
       try {
         const job = await apiGetJobStatus(jobId);
+        consecutiveErrors = 0;
         setActiveJob(job);
 
         if (job.status === "completed") {
@@ -73,6 +75,16 @@ export const AddRepositoryModal: React.FC<AddRepositoryModalProps> = ({
         }
       } catch (err: any) {
         console.error("Polling error:", err);
+        consecutiveErrors += 1;
+        const msg = String(err?.message || "");
+        const isTerminalError = /session expired|unauthorized|not found|\b401\b|\b404\b/i.test(msg);
+        if (isTerminalError || consecutiveErrors >= 5) {
+          if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+          setIsSubmitting(false);
+          setError(
+            msg || "Lost connection while checking ingestion progress. Please retry."
+          );
+        }
       }
     }, 1500);
   };

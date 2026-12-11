@@ -1101,17 +1101,16 @@ def extract_targeted_search_targets(
             candidate_paths.append(f"{stem}.ts")
             candidate_paths.append(f"{stem}.tsx")
 
-    # 3. Extract identifiers in backticks: e.g. `open_url`, `monkeypatch.notset`, etc.
+    # 3. Extract identifiers in backticks: e.g. `open_url`, `monkeypatch.notset`, `session.py`, etc.
     backtick_ids = re.findall(r"`([a-zA-Z_][a-zA-Z0-9_./-]*)`", full_text)
     for bid in backtick_ids:
         if "/" in bid or bid.lower().endswith(known_file_exts):
-            if "/" in bid:
-                norm_bid = bid.replace("\\", "/").strip().lstrip("/")
-                candidate_paths.append(norm_bid)
-                if norm_bid.endswith((".js", ".jsx", ".mjs")):
-                    stem = norm_bid.rsplit(".", 1)[0]
-                    candidate_paths.append(f"{stem}.ts")
-                    candidate_paths.append(f"{stem}.tsx")
+            norm_bid = bid.replace("\\", "/").strip().lstrip("/")
+            candidate_paths.append(norm_bid)
+            if norm_bid.endswith((".js", ".jsx", ".mjs")):
+                stem = norm_bid.rsplit(".", 1)[0]
+                candidate_paths.append(f"{stem}.ts")
+                candidate_paths.append(f"{stem}.tsx")
             continue
         if "." in bid:
             parts = bid.split(".")
@@ -1306,76 +1305,301 @@ async def _align_chunks_to_historical_commit(
             continue
 
         updated_chunks = [c for c in updated_chunks if normalize_file_path(c.get("file_path")) != norm_fp]
-        total_lines = len(tb.line_records)
-        hist_chunks: list[dict[str, Any]] = []
-        step = 50
-        window = 60
-        for s_idx in range(0, total_lines, step):
-            e_idx = min(total_lines, s_idx + window)
-            body = "\n".join(rec[0] for rec in tb.line_records[s_idx:e_idx])
-            if not body.strip():
-                continue
-            sc = _score_chunk_for_issue(
-                norm_fp,
-                body,
-                candidate_symbols,
-                terms,
-                query_context,
-                exact_target_paths=exact_target_set,
-                stack_trace_lines=st_lines_norm,
-                start_line=s_idx + 1,
-                end_line=e_idx,
-            )
-            ext_lang_map = {
-                ".py": "python",
-                ".go": "go",
-                ".ts": "typescript",
-                ".tsx": "typescript",
-                ".js": "javascript",
-                ".jsx": "javascript",
-                ".mjs": "javascript",
-                ".cjs": "javascript",
-                ".rs": "rust",
-                ".java": "java",
-                ".rb": "ruby",
-            }
-            dot_idx = norm_fp.rfind(".")
-            ext = norm_fp[dot_idx:].lower() if dot_idx != -1 else ""
-            lang = ext_lang_map.get(ext, "text")
-            st_overlap = is_st_file and any(
-                (s_idx + 1) <= ln <= e_idx
-                for ln in st_lines_norm.get(norm_fp, [])
-            )
-            hist_chunks.append({
-                "id": None,
-                "file_path": norm_fp,
-                "start_line": s_idx + 1,
-                "end_line": e_idx,
-                "language": lang,
-                "repository_name": repo_name,
-                "repository_id": repo_id,
-                "source_type": "code",
-                "content": body,
-                "relevance_score": sc,
-                "metadata": {
-                    "file_path": norm_fp,
-                    "source_type": "code",
-                    "repository_id": repo_id,
-                    "commit_sha": pinned_sha,
-                    "exact_path_match": is_exact,
-                    "stack_trace_match": st_overlap,
-                },
-            })
-            if e_idx >= total_lines:
-                break
-
-        hist_chunks.sort(key=lambda ch: (ch["relevance_score"], -ch["start_line"]), reverse=True)
-        for rank_idx, hc in enumerate(hist_chunks[:4]):
-            base_score = 0.998 if hc["metadata"].get("stack_trace_match") else 0.995
-            hc["relevance_score"] = round(base_score - (rank_idx * 0.004), 4)
-            updated_chunks.append(hc)
+        hist_chunks = _chunk_baseline_for_evidence(
+            tb=tb,
+            norm_fp=norm_fp,
+            repo_name=repo_name,
+            repo_id=repo_id,
+            candidate_symbols=candidate_symbols,
+            terms=terms,
+            query_context=query_context,
+            exact_target_set=exact_target_set,
+            st_lines_norm=st_lines_norm,
+            commit_sha=pinned_sha,
+            top_n=4,
+        )
+        updated_chunks.extend(hist_chunks)
 
     return updated_chunks, existing_baselines
+
+
+def _chunk_baseline_for_evidence(
+    tb: TargetFileBaseline,
+    norm_fp: str,
+    repo_name: str | None,
+    repo_id: int | None,
+    candidate_symbols: list[str],
+    terms: list[str],
+    query_context: str,
+    exact_target_set: set[str] | None = None,
+    st_lines_norm: dict[str, list[int]] | None = None,
+    commit_sha: str | None = None,
+    top_n: int = 4,
+) -> list[dict[str, Any]]:
+    """Slices a complete TargetFileBaseline into scored 60-line evidence chunks."""
+    if not tb.is_complete or not tb.line_records:
+        return []
+
+    exact_set = exact_target_set or set()
+    st_norm = st_lines_norm or {}
+    is_exact = norm_fp in exact_set
+    is_st_file = norm_fp in st_norm
+    total_lines = len(tb.line_records)
+
+    ext_lang_map = {
+        ".py": "python",
+        ".go": "go",
+        ".ts": "typescript",
+        ".tsx": "typescript",
+        ".js": "javascript",
+        ".jsx": "javascript",
+        ".mjs": "javascript",
+        ".cjs": "javascript",
+        ".rs": "rust",
+        ".java": "java",
+        ".rb": "ruby",
+    }
+    dot_idx = norm_fp.rfind(".")
+    ext = norm_fp[dot_idx:].lower() if dot_idx != -1 else ""
+    lang = ext_lang_map.get(ext, "text")
+
+    chunks: list[dict[str, Any]] = []
+    step = 50
+    window = 60
+    for s_idx in range(0, total_lines, step):
+        e_idx = min(total_lines, s_idx + window)
+        body = "\n".join(rec[0] for rec in tb.line_records[s_idx:e_idx])
+        if not body.strip():
+            continue
+        sc = _score_chunk_for_issue(
+            norm_fp,
+            body,
+            candidate_symbols,
+            terms,
+            query_context,
+            exact_target_paths=exact_set,
+            stack_trace_lines=st_norm,
+            start_line=s_idx + 1,
+            end_line=e_idx,
+        )
+        st_overlap = is_st_file and any(
+            (s_idx + 1) <= ln <= e_idx
+            for ln in st_norm.get(norm_fp, [])
+        )
+        chunks.append({
+            "id": None,
+            "file_path": norm_fp,
+            "start_line": s_idx + 1,
+            "end_line": e_idx,
+            "language": lang,
+            "repository_name": repo_name,
+            "repository_id": repo_id,
+            "source_type": "code",
+            "content": body,
+            "relevance_score": sc,
+            "metadata": {
+                "file_path": norm_fp,
+                "source_type": "code",
+                "repository_id": repo_id,
+                "commit_sha": commit_sha,
+                "exact_path_match": is_exact,
+                "stack_trace_match": st_overlap,
+            },
+        })
+        if e_idx >= total_lines:
+            break
+
+    chunks.sort(key=lambda ch: (ch["relevance_score"], -ch["start_line"]), reverse=True)
+    selected: list[dict[str, Any]] = []
+    for rank_idx, hc in enumerate(chunks[:top_n]):
+        base_score = 0.998 if hc["metadata"].get("stack_trace_match") else 0.995
+        hc["relevance_score"] = round(base_score - (rank_idx * 0.004), 4)
+        selected.append(hc)
+    return selected
+
+
+async def _fetch_live_github_evidence_if_needed(
+    collected_chunks: list[dict[str, Any]],
+    aligned_baselines: dict[str, TargetFileBaseline],
+    candidate_paths: list[str],
+    state: IssueSolverState,
+    github_client: Any | None,
+    candidate_symbols: list[str],
+    terms: list[str],
+    query_context: str,
+    stack_trace_lines: dict[str, list[int]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, TargetFileBaseline]]:
+    """
+    In live execution mode, fetches relevant source files directly from GitHub when
+    the DB code index is empty or missing explicit issue-referenced candidate paths.
+    """
+    repo_name = state.get("repository_full_name") or ""
+    repo_id = state.get("repository_id")
+    res_info = state.get("baseline_resolution") or {}
+    if (
+        github_client is None
+        or state.get("execution_mode") == "mock"
+        or not isinstance(repo_name, str)
+        or "/" not in repo_name
+        or bool(res_info.get("strict_historical"))
+        or not hasattr(github_client, "get_repository_tree_with_metadata")
+    ):
+        return collected_chunks, aligned_baselines
+
+    existing_paths = {normalize_file_path(c.get("file_path")) for c in collected_chunks if c.get("file_path")}
+    missing_candidate_paths = [
+        cp for cp in candidate_paths[:4]
+        if cp and not any(
+            ep == normalize_file_path(cp) or ep.endswith("/" + normalize_file_path(cp))
+            for ep in existing_paths
+        )
+    ]
+    if collected_chunks and not missing_candidate_paths:
+        return collected_chunks, aligned_baselines
+
+    owner, repo = repo_name.split("/", 1)
+    pinned_sha = res_info.get("commit_sha") or state.get("baseline_commit_sha")
+    tree_meta: dict[str, Any] | None = None
+    for ref_try in ([pinned_sha] if pinned_sha else ["HEAD", "main"]):
+        try:
+            candidate_meta = await github_client.get_repository_tree_with_metadata(owner, repo, default_branch=ref_try)
+            if isinstance(candidate_meta, dict) and isinstance(candidate_meta.get("tree"), list):
+                tree_meta = candidate_meta
+                break
+        except Exception as exc:
+            logger.debug(f"Live GitHub tree lookup failed for {repo_name}@{ref_try}: {exc}")
+
+    if not tree_meta or tree_meta.get("truncated"):
+        return collected_chunks, aligned_baselines
+
+    tree_entries = tree_meta.get("tree") or []
+    commit_sha = pinned_sha or tree_meta.get("sha")
+    tree_blobs = [
+        e.get("path", "").replace("\\", "/").lstrip("/")
+        for e in tree_entries
+        if e.get("type") == "blob" and e.get("path")
+    ]
+    if not tree_blobs:
+        return collected_chunks, aligned_baselines
+
+    excluded_segs = ("node_modules/", ".git/", "dist/", "build/", ".venv/", "venv/", "__pycache__/", "vendor/")
+    code_blobs = [
+        p for p in tree_blobs
+        if not any(seg in p.lower() for seg in excluded_segs)
+        and any(p.lower().endswith(ext) for ext in _CORE_CODE_EXTENSIONS)
+    ]
+    if not code_blobs:
+        code_blobs = [p for p in tree_blobs if not any(seg in p.lower() for seg in excluded_segs)]
+
+    selected_paths: list[str] = []
+    # 1. Exact or suffix matches for candidate_paths
+    for cp in missing_candidate_paths:
+        norm_cp = normalize_file_path(cp)
+        if not norm_cp:
+            continue
+        if norm_cp in tree_blobs and norm_cp not in selected_paths:
+            selected_paths.append(norm_cp)
+            continue
+        suffixes = sorted(
+            [
+                p for p in tree_blobs
+                if p.lower() == norm_cp.lower() or p.lower().endswith("/" + norm_cp.lower())
+            ],
+            key=lambda p: (
+                1 if _is_test_file_path(p) or any(seg in p.lower() for seg in ("examples/", "docs/", "fixtures/")) else 0,
+                p.count("/"),
+                p,
+            ),
+        )
+        if suffixes and suffixes[0] not in selected_paths:
+            selected_paths.append(suffixes[0])
+
+    # 2. Match symbol / term tokens against file paths when DB has no chunks yet
+    if len(selected_paths) < 4:
+        search_tokens = [
+            tok.lower()
+            for tok in (list(candidate_symbols) + list(terms))
+            if isinstance(tok, str) and len(tok) >= 3
+        ][:12]
+        scored_blobs: list[tuple[float, str]] = []
+        for p in code_blobs:
+            if p in selected_paths or p in existing_paths:
+                continue
+            lp = p.lower()
+            pts = 0.0
+            for tok in search_tokens:
+                if tok in lp:
+                    pts += 3.0
+            if pts > 0:
+                if _is_test_file_path(p) or any(seg in lp for seg in ("examples/", "docs/", "fixtures/")):
+                    pts -= 2.0
+                if any(lp.startswith(pref) for pref in ("src/", "app/", "lib/")):
+                    pts += 1.0
+                scored_blobs.append((pts, p))
+        scored_blobs.sort(key=lambda pair: (pair[0], -pair[1].count("/"), pair[1]), reverse=True)
+        for _, p in scored_blobs:
+            if p not in selected_paths:
+                selected_paths.append(p)
+            if len(selected_paths) >= 4:
+                break
+
+    # 3. If repository has zero chunks so far and no path/symbol match, grab top core source files
+    if not collected_chunks and not selected_paths:
+        core_sorted = sorted(
+            [
+                p for p in code_blobs
+                if not _is_test_file_path(p)
+                and not any(seg in p.lower() for seg in ("examples/", "docs/", "fixtures/", "scripts/", "setup.py"))
+            ],
+            key=lambda p: (
+                0 if any(p.lower().startswith(pref) for pref in ("src/", "app/", "lib/")) else 1,
+                p.count("/"),
+                p,
+            ),
+        )
+        selected_paths.extend(core_sorted[:3])
+
+    if not selected_paths:
+        return collected_chunks, aligned_baselines
+
+    exact_target_set = {normalize_file_path(cp) for cp in candidate_paths if cp}
+    st_lines_norm = {normalize_file_path(k): v for k, v in (stack_trace_lines or {}).items() if k}
+    updated_chunks = list(collected_chunks)
+    updated_baselines = dict(aligned_baselines)
+
+    for norm_fp in selected_paths[:4]:
+        if norm_fp not in updated_baselines:
+            tb = await reconstruct_target_file_baseline(
+                owner=owner,
+                repo=repo,
+                file_path=norm_fp,
+                commit_sha=commit_sha,
+                tree_entries=tree_entries,
+                github_client=github_client,
+                db_chunks=[],
+            )
+            updated_baselines[norm_fp] = tb
+        else:
+            tb = updated_baselines[norm_fp]
+
+        if tb.is_complete and tb.line_records:
+            updated_chunks.extend(
+                _chunk_baseline_for_evidence(
+                    tb=tb,
+                    norm_fp=norm_fp,
+                    repo_name=repo_name,
+                    repo_id=repo_id,
+                    candidate_symbols=candidate_symbols,
+                    terms=terms,
+                    query_context=query_context,
+                    exact_target_set=exact_target_set,
+                    st_lines_norm=st_lines_norm,
+                    commit_sha=commit_sha,
+                    top_n=3,
+                )
+            )
+
+    return updated_chunks, updated_baselines
 
 
 def _fetch_ranked_path_chunks(
@@ -1674,6 +1898,18 @@ async def initial_code_retrieval_node(
 
     collected_chunks, aligned_baselines = await _align_chunks_to_historical_commit(
         collected_chunks=collected_chunks,
+        candidate_paths=candidate_paths,
+        state=state,
+        github_client=github_client,
+        candidate_symbols=candidate_symbols,
+        terms=terms,
+        query_context=query_context,
+        stack_trace_lines=st_lines,
+    )
+
+    collected_chunks, aligned_baselines = await _fetch_live_github_evidence_if_needed(
+        collected_chunks=collected_chunks,
+        aligned_baselines=aligned_baselines,
         candidate_paths=candidate_paths,
         state=state,
         github_client=github_client,
@@ -2045,6 +2281,18 @@ async def multi_hop_retrieval_node(
         query_context=" ".join(next_queries[:2]),
         stack_trace_lines=hop_st_lines,
     )
+    if hop_paths or not aligned_newly:
+        aligned_newly, aligned_baselines = await _fetch_live_github_evidence_if_needed(
+            collected_chunks=aligned_newly,
+            aligned_baselines=aligned_baselines,
+            candidate_paths=hop_paths,
+            state=state,
+            github_client=github_client,
+            candidate_symbols=hop_syms,
+            terms=list((state.get("understanding") or {}).get("technical_terms") or []),
+            query_context=" ".join(next_queries[:2]),
+            stack_trace_lines=hop_st_lines,
+        )
 
     existing_keys = {
         (
@@ -2455,6 +2703,8 @@ def validate_single_citation(
         return False, "missing_file_path", cit_copy
 
     norm_path = normalize_file_path(str(raw_path))
+    if norm_path.startswith("a/") or norm_path.startswith("b/"):
+        norm_path = norm_path[2:]
     cit_copy["file_path"] = norm_path
 
     # Check empty evidence
@@ -2475,10 +2725,22 @@ def validate_single_citation(
         else:
             scoped_chunks.append(c)
 
-    # 2. Source file existence
+    # 2. Source file existence (exact match first, then unique suffix match)
     matching_chunks = [
         c for c in scoped_chunks if normalize_file_path(c.get("file_path")) == norm_path
     ]
+    if not matching_chunks:
+        suffix_paths = {
+            normalize_file_path(c.get("file_path"))
+            for c in scoped_chunks
+            if normalize_file_path(c.get("file_path")).endswith("/" + norm_path)
+        }
+        if len(suffix_paths) == 1:
+            canonical_path = next(iter(suffix_paths))
+            cit_copy["file_path"] = canonical_path
+            matching_chunks = [
+                c for c in scoped_chunks if normalize_file_path(c.get("file_path")) == canonical_path
+            ]
 
     if not matching_chunks:
         cit_copy["is_verified"] = False
@@ -3075,7 +3337,11 @@ async def _resolve_target_baselines(
                 and (norm_path in normalize_file_path(c.get("file_path")) or normalize_file_path(c.get("file_path")) in norm_path)
                 and (c.get("content") or "").strip()
             ]
-            if db_for_file and not any((c.get("content") or "").strip() in tb.content for c in db_for_file):
+            tb_norm = tb.content.replace("\r\n", "\n").replace("\r", "\n")
+            if db_for_file and not any(
+                (c.get("content") or "").replace("\r\n", "\n").replace("\r", "\n").strip() in tb_norm
+                for c in db_for_file
+            ):
                 tb = TargetFileBaseline(
                     file_path=norm_path,
                     content="",
@@ -3269,8 +3535,14 @@ def _build_proposal_from_parsed_patch(
     Normalizes LLM patch output (supporting structured `edits` compilation or raw `unified_diff`)
     and enforces grounding checks without weakening strict validation.
     """
-    can_safely = bool(parsed.get("can_safely_patch", default_can_safely))
     raw_edits = parsed.get("edits") if isinstance(parsed.get("edits"), list) else []
+    has_patch_payload = bool(raw_edits) or bool(
+        isinstance(parsed.get("unified_diff"), str) and parsed.get("unified_diff", "").strip()
+    )
+    if parsed.get("can_safely_patch") is None:
+        can_safely = True if has_patch_payload else bool(default_can_safely)
+    else:
+        can_safely = bool(parsed.get("can_safely_patch"))
     p_diff = normalize_unified_diff_newlines(parsed.get("unified_diff")) if can_safely else None
     safety_reason = parsed.get("safety_reason")
 
@@ -3417,14 +3689,59 @@ async def generate_patch_node(
                     })
         state["evidence"] = evidence
 
+    # Live-mode GitHub on-demand target file retrieval when DB chunks lack candidate_targets
+    if (
+        github_client is not None
+        and state.get("execution_mode") != "mock"
+        and candidate_targets
+        and isinstance(repo_name, str)
+        and "/" in repo_name
+    ):
+        missing_live = [
+            ct for ct in candidate_targets[:3]
+            if not any(
+                c.get("file_path") and (
+                    normalize_file_path(ct) in normalize_file_path(c.get("file_path"))
+                    or normalize_file_path(c.get("file_path")) in normalize_file_path(ct)
+                )
+                for c in evidence
+            )
+        ]
+        if missing_live:
+            live_baselines, _ = await _resolve_target_baselines(
+                missing_live,
+                state,
+                evidence,
+                github_client=github_client,
+            )
+            for mct in missing_live:
+                tb = live_baselines.get(normalize_file_path(mct))
+                if tb is not None and tb.is_complete and tb.line_records:
+                    evidence.extend(
+                        _chunk_baseline_for_evidence(
+                            tb=tb,
+                            norm_fp=normalize_file_path(mct),
+                            repo_name=repo_name,
+                            repo_id=repo_id,
+                            candidate_symbols=[],
+                            terms=[],
+                            query_context=state.get("title", ""),
+                            exact_target_set={normalize_file_path(mct)},
+                            commit_sha=tb.commit_sha,
+                            top_n=3,
+                        )
+                    )
+            state["evidence"] = evidence
+
     # Update target_file and target_files after on-demand retrieval if needed
     if not target_files and candidate_targets:
         target_files = candidate_targets
     if not target_file and candidate_targets:
         target_file = candidate_targets[0]
 
-    # 1. Fast-path: Reuse verified precomputed patch from consolidated solution node
-    if precomputed and isinstance(precomputed, dict) and precomputed.get("can_safely_patch") is not None:
+    # 1. Fast-path: Reuse verified precomputed patch ONLY when precomputed explicitly indicates safe patching.
+    # When precomputed.can_safely_patch is False, fall through to standalone patch generation with full baselines!
+    if precomputed and isinstance(precomputed, dict) and precomputed.get("can_safely_patch") is True:
         p_target = precomputed.get("target_file") or target_file
         p_diff = normalize_unified_diff_newlines(precomputed.get("unified_diff"))
 
@@ -3542,8 +3859,8 @@ async def generate_patch_node(
         )
     ]
 
-    # If no chunk matches or target files are unverified, refuse to generate blind patch
-    if not grounded_targets or len(grounded_targets) < len(active_targets):
+    # If no target file is grounded in repository evidence, refuse to generate blind patch
+    if not grounded_targets:
         unverified = [tf for tf in active_targets if tf not in grounded_targets]
         patch = PatchProposal(
             target_file=None,
@@ -3849,6 +4166,8 @@ async def correct_patch_node(
     step_attempts: list[dict[str, Any]] = []
 
     raw_diff_text = patch.get("unified_diff") or ""
+    if not raw_diff_text and patch.get("edits"):
+        raw_diff_text = json.dumps({"edits": patch.get("edits")}, indent=2)
     raw_val_err = validation.get("error_message") or "Invalid unified diff format"
     has_complete_baseline = any(tb.is_complete for tb in baselines.values())
     diff_format_errors = (
@@ -3857,6 +4176,7 @@ async def correct_patch_node(
         "invalid_diff_line_prefix",
         "empty_hunk",
         "malformed_hunk_header",
+        "edit_compile_error",
     )
     if has_complete_baseline and any(err_tok in raw_val_err for err_tok in diff_format_errors):
         raw_val_err = (

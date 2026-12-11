@@ -127,7 +127,7 @@ class IssueAnalysis(Base):
         lines = []
         for line in self.patch_explanation.splitlines():
             stripped = line.strip()
-            if not stripped or stripped.startswith("###") or re.match(r"^\\d+[\\.\\)]\\s+|^[-*]\\s+", stripped):
+            if not stripped or stripped.startswith("###") or re.match(r"^\d+[.)]\s+|^[-*]\s+", stripped):
                 continue
             lines.append(stripped)
         if lines:

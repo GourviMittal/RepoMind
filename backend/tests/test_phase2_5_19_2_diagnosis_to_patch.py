@@ -1,4 +1,5 @@
 import hashlib
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -588,3 +589,161 @@ async def test_provider_failure_simulation_keeps_independent_provenance(isolated
     assert art["diagnosis"]["provider"] == "gemini"
     assert art["solution"] is None
     assert art["patch"] is None
+
+
+@pytest.mark.asyncio
+async def test_precomputed_false_falls_through_to_standalone_patch_generation(isolated_db):
+    """
+    When generate_solution_node sets proposed_patch.can_safely_patch=False,
+    generate_patch_node must NOT short-circuit; it must run standalone patch generation
+    against the authoritative baseline and produce a valid diff.
+    """
+    from app.services.github_client import compute_git_blob_sha
+
+    src_bytes = (
+        b"def get_user_id(payload: dict):\n"
+        b"    return payload['user_id']\n"
+    )
+    blob_sha = compute_git_blob_sha(src_bytes)
+
+    class _GitHubMock:
+        async def get_repository_tree_with_metadata(self, owner: str, repo: str, default_branch: str = "main"):
+            return {
+                "truncated": False,
+                "sha": "head123",
+                "tree": [{"path": "app/auth.py", "type": "blob", "sha": blob_sha}],
+            }
+
+        async def get_file_content_bytes(self, owner: str, repo: str, path: str, ref: str = "HEAD"):
+            return src_bytes, None
+
+    class _PatchLLM:
+        async def generate(self, prompt, **kwargs):
+            payload = {
+                "target_file": "app/auth.py",
+                "can_safely_patch": True,
+                "edits": [{
+                    "file_path": "app/auth.py",
+                    "start_line_hint": 1,
+                    "original_code": "def get_user_id(payload: dict):\n    return payload['user_id']",
+                    "replacement_code": "def get_user_id(payload: dict):\n    return payload.get('user_id') or payload.get('sub')",
+                }],
+                "unified_diff": None,
+                "patch_explanation": "Safely fall back to 'sub' claim.",
+            }
+            return LLMResponse(
+                content=json.dumps(payload),
+                parsed_json=payload,
+                provider="gemini",
+                model="gemini-3.5-flash-lite",
+                latency_seconds=0.05,
+                attempts=[],
+            )
+
+    state = {
+        "repository_id": 1,
+        "repository_full_name": "acme/auth",
+        "execution_mode": "live",
+        "baseline_resolution": {"commit_sha": "head123", "source": "repository_head", "strict_historical": False},
+        "evidence": [{
+            "id": 1,
+            "file_path": "app/auth.py",
+            "start_line": 1,
+            "end_line": 2,
+            "content": "def get_user_id(payload: dict):\n    return payload['user_id']",
+        }],
+        "solution": {
+            "recommended_solution": "Use .get() fallback",
+            "target_files": ["app/auth.py", "tests/test_missing.py"],
+            "implementation_steps": ["1. Update get_user_id"],
+        },
+        "precomputed_patch": {
+            "can_safely_patch": False,
+            "target_file": "app/auth.py",
+            "unified_diff": None,
+            "safety_reason": "Snippet incomplete in planning step",
+        },
+        "node_provenance": {},
+        "provider_info": {"steps": {}},
+    }
+
+    out = await generate_patch_node(state, _PatchLLM(), db=isolated_db, github_client=_GitHubMock())
+    patch = out["patch"]
+    assert patch["can_safely_patch"] is True
+    assert patch["unified_diff"] is not None
+    assert "payload.get('user_id')" in patch["unified_diff"]
+
+
+@pytest.mark.asyncio
+async def test_live_mode_fetches_github_evidence_when_repo_not_indexed(isolated_db):
+    """
+    When repository code is not indexed in DB yet, live-mode initial_code_retrieval_node
+    must fetch matching source files from GitHub so patch generation has grounded evidence.
+    """
+    from app.agents.issue_solver.nodes import initial_code_retrieval_node
+    from app.services.github_client import compute_git_blob_sha
+
+    src_bytes = (
+        b"def divide(a, b):\n"
+        b"    return a / b\n"
+    )
+    blob_sha = compute_git_blob_sha(src_bytes)
+
+    class _GitHubMock:
+        async def get_repository_tree_with_metadata(self, owner: str, repo: str, default_branch: str = "main"):
+            return {
+                "truncated": False,
+                "sha": "head999",
+                "tree": [{"path": "src/math_utils.py", "type": "blob", "sha": blob_sha}],
+            }
+
+        async def get_file_content_bytes(self, owner: str, repo: str, path: str, ref: str = "HEAD"):
+            return src_bytes, None
+
+    state = {
+        "issue_id": 10,
+        "repository_id": 999,
+        "issue_number": 5,
+        "title": "ZeroDivisionError in divide",
+        "body": "Crash in `src/math_utils.py` inside `divide(1, 0)`",
+        "repository_full_name": "acme/calc",
+        "execution_mode": "live",
+        "baseline_resolution": {"commit_sha": None, "source": "head_unavailable", "strict_historical": False},
+        "understanding": {
+            "problem_description": "ZeroDivisionError in divide",
+            "technical_terms": ["divide"],
+            "suspected_components": ["src/math_utils.py"],
+        },
+    }
+
+    out = await initial_code_retrieval_node(state, isolated_db, _EmptyRAG(), github_client=_GitHubMock())
+    evidence = out["evidence"]
+    assert len(evidence) >= 1
+    assert any(c["file_path"] == "src/math_utils.py" and "def divide" in c["content"] for c in evidence)
+    assert "src/math_utils.py" in (out.get("target_baselines") or {})
+
+
+@pytest.mark.asyncio
+async def test_crlf_github_file_does_not_trigger_false_db_drift():
+    from app.agents.issue_solver.nodes import _resolve_target_baselines
+    from app.services.github_client import compute_git_blob_sha
+
+    crlf_bytes = b"def run():\r\n    return 1\r\n"
+    blob_sha = compute_git_blob_sha(crlf_bytes)
+
+    class _CRLFGitHub:
+        async def get_repository_tree_with_metadata(self, owner: str, repo: str, default_branch: str = "main"):
+            return {"truncated": False, "sha": "head_crlf", "tree": [{"path": "win.py", "sha": blob_sha}]}
+
+        async def get_file_content_bytes(self, owner: str, repo: str, path: str, ref: str = "HEAD"):
+            return crlf_bytes, None
+
+    state = {
+        "repository_full_name": "acme/win",
+        "execution_mode": "live",
+        "baseline_resolution": {"commit_sha": "head_crlf", "source": "repository_head", "strict_historical": False},
+    }
+    db_evidence = [{"id": 1, "file_path": "win.py", "content": "def run():\n    return 1"}]
+    baselines, _ = await _resolve_target_baselines(["win.py"], state, db_evidence, github_client=_CRLFGitHub())
+    assert baselines["win.py"].is_complete is True
+    assert baselines["win.py"].rejection_reason is None

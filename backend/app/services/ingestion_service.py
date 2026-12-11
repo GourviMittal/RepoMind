@@ -1,7 +1,9 @@
-from datetime import datetime, timezone
+import asyncio
+from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any
 from sqlalchemy.orm import Session
+from app.config import settings
 from app.database import SessionLocal
 from app.models.ingestion_job import IngestionJob
 from app.models.issue import Issue
@@ -26,6 +28,45 @@ def parse_iso_datetime(dt_str: str | None) -> datetime | None:
         return datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
     except Exception:
         return None
+
+
+def recover_stale_ingestion_jobs(
+    db: Session,
+    max_age_seconds: int | None = None,
+    mark_all_active: bool = False,
+) -> int:
+    """
+    Marks orphaned pending/running IngestionJob rows as failed when the server
+    restarted or a background task exceeded the stale threshold.
+    """
+    ttl = max_age_seconds if max_age_seconds is not None else settings.STALE_INGESTION_JOB_SECONDS
+    active_jobs = (
+        db.query(IngestionJob)
+        .filter(IngestionJob.status.in_(["pending", "running"]))
+        .all()
+    )
+    if not active_jobs:
+        return 0
+
+    now_utc = datetime.now(timezone.utc)
+    cutoff = now_utc - timedelta(seconds=max(1, ttl))
+    recovered = 0
+    for job in active_jobs:
+        started = job.started_at
+        if started is not None and started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        if mark_all_active or started is None or started <= cutoff:
+            job.status = "failed"
+            job.completed_at = now_utc
+            job.error_message = (
+                "Ingestion interrupted by server restart or timeout. Please retry."
+            )
+            recovered += 1
+
+    if recovered:
+        db.commit()
+        logger.warning(f"Recovered {recovered} stale/interrupted ingestion job(s).")
+    return recovered
 
 class IngestionService:
     def __init__(self, github_client: GitHubClient | None = None):
@@ -93,10 +134,14 @@ class IngestionService:
             job.repository_id = repository.id
             db.commit()
 
-            # Fetch complete result sets before changing issue or PR records. A failed
+            # Fetch bounded issue and PR sets concurrently before mutating DB records. A failed
             # GitHub page must not leave a partial import marked as successful.
-            raw_issues = await self.github_client.get_issues(owner, repo, per_page=100)
-            raw_prs = await self.github_client.get_pull_requests(owner, repo, per_page=100)
+            configured_max_pages = settings.INGESTION_MAX_PAGES
+            max_pages = configured_max_pages if configured_max_pages and configured_max_pages > 0 else None
+            raw_issues, raw_prs = await asyncio.gather(
+                self.github_client.get_issues(owner, repo, max_pages=max_pages, per_page=100),
+                self.github_client.get_pull_requests(owner, repo, max_pages=max_pages, per_page=100),
+            )
 
             # Upsert issues in batches so they are immediately accessible in the DB
             ingested_count = 0

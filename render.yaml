@@ -29,6 +29,10 @@ services:
         sync: false
       - key: QDRANT_ENABLED
         value: "false"
+      - key: INGESTION_MAX_PAGES
+        value: "5"
+      - key: STALE_INGESTION_JOB_SECONDS
+        value: "600"
 
   - type: web
     name: repomind-frontend

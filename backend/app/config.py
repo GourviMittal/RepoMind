@@ -108,6 +108,10 @@ class Settings(BaseSettings):
     VECTOR_PASS3_RETRY_COOLDOWN_SECONDS: float = 60.0
     VECTOR_PASS3_LEASE_TTL_SECONDS: float = 300.0
 
+    # Repository Ingestion Bounds & Stale Job Recovery
+    INGESTION_MAX_PAGES: int | None = 5
+    STALE_INGESTION_JOB_SECONDS: int = 600
+
     # Legacy & Optional settings preserved for backwards compatibility
     OPENAI_API_KEY: str | None = None
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"

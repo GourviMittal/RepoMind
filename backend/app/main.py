@@ -50,6 +50,14 @@ async def lifespan(app: FastAPI):
                 "SQLite FTS5 initialization did not complete cleanly; "
                 "retrieval will fall back to SQL LIKE candidate matching."
             )
+        from app.database import SessionLocal
+        from app.services.ingestion_service import recover_stale_ingestion_jobs
+
+        startup_db = SessionLocal()
+        try:
+            recover_stale_ingestion_jobs(startup_db, mark_all_active=True)
+        finally:
+            startup_db.close()
     except Exception as e:
         logger.error(f"Database initialization error on startup: {e}", exc_info=True)
 

@@ -18,7 +18,7 @@ from app.schemas.repository import RepoCreate, RepoIngestAccepted, RepoResponse
 from app.schemas.search import CodeIndexStatusResponse
 from app.security import get_current_user
 from app.services.code_indexing_service import CodeIndexingService
-from app.services.ingestion_service import IngestionService
+from app.services.ingestion_service import IngestionService, recover_stale_ingestion_jobs
 from app.services.vector_store.outbox_service import (
     enqueue_repo_delete,
     run_background_drain_once,
@@ -36,6 +36,9 @@ def add_repository(
     current_user: User = Depends(get_current_user),
 ):
     normalized_name = repo_in.repo_url_or_name
+
+    # Recover any orphaned/timed-out ingestion jobs before conflict checks
+    recover_stale_ingestion_jobs(db)
 
     # Check for already running / pending job
     active_job = (
@@ -63,7 +66,6 @@ def add_repository(
         .first()
     )
     if existing_repo:
-        stored_count = db.query(Issue).filter(Issue.repository_id == existing_repo.id).count()
         last_job = (
             db.query(IngestionJob)
             .filter(
@@ -73,8 +75,8 @@ def add_repository(
             .order_by(IngestionJob.id.desc())
             .first()
         )
-        # If the repository failed during initial sync and has no data, allow re-ingestion
-        if existing_repo.last_synced_at is None and stored_count == 0 and last_job and last_job.status == "failed":
+        # If the repository failed during initial sync without completing, allow re-ingestion
+        if existing_repo.last_synced_at is None and last_job and last_job.status == "failed":
             job = IngestionJob(
                 repository_id=existing_repo.id,
                 repository_name=normalized_name,
@@ -259,6 +261,9 @@ def sync_repository(
     current_user: User = Depends(get_current_user),
 ):
     repo = get_owned_repository(db, repo_id, current_user.id)
+
+    # Recover any orphaned/timed-out ingestion jobs before conflict checks
+    recover_stale_ingestion_jobs(db)
 
     # Check for active job
     active_job = (
