@@ -35,6 +35,7 @@ import {
   IssueAnalysis,
 } from "../types";
 import {
+  formatCleanRationale,
   formatPriorityLabel,
   formatProviderSummary,
   getArtifactProviderBadges,
@@ -1065,7 +1066,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                   <Wrench size={36} className="empty-state-icon" />
                   <h4 className="empty-state-title">{analysis ? "No Verified Patch Available" : "No Code Patch Generated"}</h4>
                   <p className="empty-state-desc">
-                    {analysis?.patch_explanation || "Run diagnosis to inspect the issue and generate a grounded proposal."}
+                    {formatCleanRationale(analysis?.solution_summary || analysis?.patch_explanation) || "Run analysis to inspect the issue and generate a suggested solution."}
                   </p>
                   <button className="btn btn-accent btn-sm" onClick={handleRunDiagnosis} disabled={loadingAnalysis}>
                     <Wrench size={14} />
@@ -1112,7 +1113,7 @@ export const IssueDetailModal: React.FC<IssueDetailModalProps> = ({
                         Solution Rationale &amp; Design
                       </span>
                       <p style={{ fontSize: "0.84rem", color: "var(--text-primary)", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>
-                        {analysis.patch_explanation}
+                        {formatCleanRationale(analysis.solution_summary || analysis.patch_explanation)}
                       </p>
                     </div>
                   )}

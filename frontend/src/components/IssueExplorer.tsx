@@ -10,6 +10,7 @@ import {
 import { Issue, IssueAnalysis, PaginatedIssues, Repository } from "../types";
 import {
   formatCategoryLabel,
+  formatCleanRationale,
   formatPriorityLabel,
   formatProviderSummary,
   getArtifactProviderBadges,
@@ -1478,7 +1479,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                             {renderFieldProvenanceBadge(inlineAnalysis.field_provenance?.recommended_solution, "Solution")}
                           </div>
                           <p style={{ color: "var(--text-primary)", lineHeight: 1.45, whiteSpace: "pre-wrap", margin: 0 }}>
-                            {inlineAnalysis.solution_summary || inlineAnalysis.patch_explanation}
+                            {inlineAnalysis.solution_summary || formatCleanRationale(inlineAnalysis.patch_explanation)}
                           </p>
                         </div>
                       )}
@@ -1548,7 +1549,7 @@ export const IssueExplorer: React.FC<IssueExplorerProps> = ({
                             </strong>
                           </div>
                           <p style={{ fontSize: "0.725rem", color: "var(--text-muted)", margin: "0 0 0.5rem 0", lineHeight: 1.4 }}>
-                            {inlineAnalysis.patch_explanation || "Some feature ideas or questions do not need an automatic code edit yet. Click below to re-check project files for a suggested fix."}
+                            {formatCleanRationale(inlineAnalysis.solution_summary || inlineAnalysis.patch_explanation) || "Some feature ideas or questions do not need an automatic code edit yet. Click below to re-check project files for a suggested fix."}
                           </p>
                           <button
                             className="btn btn-accent btn-sm"

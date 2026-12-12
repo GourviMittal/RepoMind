@@ -64,8 +64,13 @@ def sanitize_mermaid_label(text: str, max_len: int = 64) -> str:
 
 
 def sanitize_mermaid_code(raw_code: str) -> str:
-    """Strip markdown fences and neutralize dangerous HTML/XSS constructs."""
-    text = (raw_code or "").replace("\r\n", "\n").strip()
+    """Strip markdown fences, unescape stringified newlines, and neutralize dangerous constructs."""
+    text = (raw_code or "").strip()
+    if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
+        text = text[1:-1].strip()
+    if "\n" not in text and "\\n" in text:
+        text = text.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", "    ")
+    text = text.replace("\r\n", "\n").strip()
 
     # Strip ```mermaid ... ``` or generic ``` ... ``` fences
     fence_match = re.search(r"```(?:mermaid)?\s*\n([\s\S]*?)\n```", text, flags=re.IGNORECASE)

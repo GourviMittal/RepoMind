@@ -41,6 +41,7 @@ EXCLUDED_PATTERNS = [
     r"package-lock\.json$",
     r"yarn\.lock$",
     r"pnpm-lock\.yaml$",
+    r"(^|/)(LICENSE|COPYING|NOTICE|PATENTS|AUTHORS|CONTRIBUTORS)(\.[^/]+)?$",
     r"\.(png|jpg|jpeg|gif|svg|ico|webp|mp4|webm|mp3|wav|pdf|zip|tar|gz|7z|exe|dll|so|dylib|bin|pyc|class)$",
 ]
 

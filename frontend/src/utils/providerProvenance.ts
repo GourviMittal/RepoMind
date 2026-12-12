@@ -14,6 +14,16 @@ export interface FallbackBadgeInfo {
   isExternal: boolean;
 }
 
+export function formatCleanRationale(rawText?: string | null): string {
+  if (!rawText) return "";
+  const cleaned = rawText.trim();
+  const designMatch = cleaned.match(/###\s*(?:Design & Rationale|Summary|Rationale|Overview|Solution)[:\n]\s*([\s\S]*?)(?:###|$)/i);
+  if (designMatch && designMatch[1].trim()) {
+    return designMatch[1].trim();
+  }
+  return cleaned.replace(/^###\s*[^\n]+\n*/gim, "").trim();
+}
+
 export function formatPriorityLabel(priority?: string | null): string {
   switch (priority) {
     case "P0_CRITICAL":

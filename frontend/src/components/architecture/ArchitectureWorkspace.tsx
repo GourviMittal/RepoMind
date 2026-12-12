@@ -143,13 +143,26 @@ export const ArchitectureWorkspace: React.FC<ArchitectureWorkspaceProps> = ({
   }) => {
     if (!selectedRepo) return;
     setGeneratingCustom(true);
+    setError(null);
     try {
+      let targetSnapId = activeSnapshotId ?? undefined;
+      if (!targetSnapId) {
+        const snap = await apiAnalyzeArchitecture(selectedRepo.id, {
+          force_refresh: false,
+          generate_diagrams: true,
+        });
+        const snaps = await apiListArchitectureSnapshots(selectedRepo.id);
+        setSnapshots(snaps);
+        setActiveSnapshotId(snap.id);
+        targetSnapId = snap.id;
+      }
       const created = await apiGenerateCustomDiagram(
         selectedRepo.id,
         payload,
-        activeSnapshotId ?? undefined
+        targetSnapId
       );
-      setDiagrams((prev) => [...prev, created]);
+      await loadSnapshotData(selectedRepo.id, targetSnapId);
+      setDiagrams((prev) => (prev.some((d) => d.id === created.id) ? prev : [...prev, created]));
       setActiveDiagramId(created.id);
       setMode("diagrams");
     } finally {
@@ -260,7 +273,7 @@ export const ArchitectureWorkspace: React.FC<ArchitectureWorkspaceProps> = ({
             </button>
           </div>
 
-          {activeSnapshot && (
+          {selectedRepo && (
             <button className="arch-btn-secondary arch-btn-sm" onClick={() => setCustomModalOpen(true)}>
               <Plus size={14} /> Custom Diagram
             </button>

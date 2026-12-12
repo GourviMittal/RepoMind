@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from datetime import datetime, timezone
 import inspect as py_inspect
@@ -261,16 +262,31 @@ async def _collect_repository_files(
                 key=lambda item: _architecture_file_priority(item["path"], repository.name),
                 reverse=True,
             )
+            paths_to_fetch: list[str] = []
             for item in candidates[:max_files]:
                 path = item["path"]
                 if path in cached_files:
                     contents[path] = cached_files[path]
-                    continue
-                text = await client.get_file_content(
-                    repository.owner, repository.name, path, ref=default_branch
-                )
-                if text:
-                    contents[path] = text
+                else:
+                    paths_to_fetch.append(path)
+
+            if paths_to_fetch:
+                sem = asyncio.Semaphore(8)
+
+                async def _fetch_one(fpath: str) -> tuple[str, str | None]:
+                    async with sem:
+                        try:
+                            text = await client.get_file_content(
+                                repository.owner, repository.name, fpath, ref=default_branch
+                            )
+                            return fpath, text
+                        except Exception:
+                            return fpath, None
+
+                fetched = await asyncio.gather(*(_fetch_one(p) for p in paths_to_fetch))
+                for fpath, text in fetched:
+                    if text:
+                        contents[fpath] = text
         except Exception as exc:
             logger.warning(
                 f"GitHub fetch failed during architecture snapshot for {repository.full_name}, falling back to cached chunks: {exc}"

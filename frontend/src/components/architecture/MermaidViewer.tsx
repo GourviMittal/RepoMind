@@ -128,9 +128,9 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
   useEffect(() => {
     let cancelled = false;
     async function renderDiagram() {
+      setRenderError(null);
       if (!containerRef.current) return;
       ensureMermaidInit();
-      setRenderError(null);
 
       try {
         const renderId = `arch_mermaid_${diagram.id}_${Date.now()}`;
@@ -426,7 +426,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        {renderError ? (
+        {renderError && (
           <div className="arch-render-error">
             <strong>Diagram Syntax Notice</strong>
             <p>{renderError}</p>
@@ -434,16 +434,16 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
               Inspect / Repair Mermaid Source
             </button>
           </div>
-        ) : (
-          <div
-            ref={containerRef}
-            className="arch-mermaid-stage"
-            style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              transformOrigin: "center top",
-            }}
-          />
         )}
+        <div
+          ref={containerRef}
+          className="arch-mermaid-stage"
+          style={{
+            display: renderError ? "none" : "flex",
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: "center top",
+          }}
+        />
       </div>
 
       {/* Verified Source Citations Footer */}

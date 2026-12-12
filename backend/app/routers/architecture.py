@@ -214,7 +214,18 @@ async def create_custom_diagram(
 ):
     _require_enabled()
     repo = get_owned_repository(db, repo_id, current_user.id)
-    snap = _resolve_snapshot(db, repo_id, snapshot_id)
+    try:
+        snap = _resolve_snapshot(db, repo_id, snapshot_id)
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_404_NOT_FOUND or snapshot_id is not None:
+            raise
+        snap = await analyze_repository_architecture(
+            db=db,
+            repository=repo,
+            force_refresh=False,
+            generate_diagrams=True,
+            github_token=settings.GITHUB_TOKEN,
+        )
     graph = graph_from_snapshot(db, snap)
 
     generated = await generate_custom_diagram(

@@ -911,3 +911,23 @@ async def test_partial_target_path_resolves_to_canonical_evidence_path_for_patch
     out = await generate_patch_node(state, _PatchLLM(), db=isolated_db, github_client=_GitHubMock())
     assert out["patch"]["can_safely_patch"] is True
     assert "src/flask/ctx.py" in (out["patch"]["unified_diff"] or "")
+
+
+@pytest.mark.asyncio
+async def test_insufficient_evidence_handler_skips_license_and_metadata_files():
+    from app.agents.issue_solver.nodes import _is_non_code_metadata_path, insufficient_evidence_handler_node
+
+    assert _is_non_code_metadata_path("LICENSE") is True
+    assert _is_non_code_metadata_path("LICENSE.txt") is True
+    assert _is_non_code_metadata_path("src/app.py") is False
+
+    out = await insufficient_evidence_handler_node({
+        "understanding": {"suspected_components": ["LICENSE"]},
+        "evidence": [{"file_path": "LICENSE", "start_line": 1, "end_line": 20, "content": "MIT License"}],
+        "evidence_validation": {"ungrounded_citations": [{"file_path": "LICENSE", "rejection_reason": "unverified"}]},
+        "node_provenance": {},
+        "provider_info": {"steps": {}},
+    })
+    steps_text = "\n".join(out["solution"]["implementation_steps"])
+    assert "Inspect `LICENSE`" not in steps_text
+    assert "LICENSE" not in out["solution"]["target_files"]

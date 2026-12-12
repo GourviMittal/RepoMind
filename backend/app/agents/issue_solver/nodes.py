@@ -1446,6 +1446,9 @@ async def _fetch_live_github_evidence_if_needed(
     ):
         return collected_chunks, aligned_baselines
 
+    if collected_chunks and all(_is_non_code_metadata_path(c.get("file_path")) for c in collected_chunks):
+        collected_chunks = [c for c in collected_chunks if not _is_non_code_metadata_path(c.get("file_path"))]
+
     existing_paths = {normalize_file_path(c.get("file_path")) for c in collected_chunks if c.get("file_path")}
     missing_candidate_paths = [
         cp for cp in candidate_paths[:4]
@@ -1491,10 +1494,16 @@ async def _fetch_live_github_evidence_if_needed(
     code_blobs = [
         p for p in tree_blobs
         if not any(seg in p.lower() for seg in excluded_segs)
+        and not _is_non_code_metadata_path(p)
         and any(p.lower().endswith(ext) for ext in _CORE_CODE_EXTENSIONS)
     ]
     if not code_blobs:
-        code_blobs = [p for p in tree_blobs if not any(seg in p.lower() for seg in excluded_segs)]
+        code_blobs = [
+            p for p in tree_blobs
+            if not any(seg in p.lower() for seg in excluded_segs)
+            and not _is_non_code_metadata_path(p)
+            and not p.lower().endswith((".md", ".txt", ".rst", ".adoc"))
+        ]
 
     selected_paths: list[str] = []
     # 1. Exact or suffix matches for candidate_paths
@@ -1732,6 +1741,37 @@ def _is_test_file_path(file_path: str | None) -> bool:
     )
 
 
+_NON_CODE_META_STEMS = frozenset({
+    "license",
+    "copying",
+    "notice",
+    "patents",
+    "authors",
+    "contributors",
+    "changelog",
+    "history",
+    "news",
+    "codeowners",
+    "code_of_conduct",
+    "contributing",
+    "security",
+})
+
+
+def _is_non_code_metadata_path(file_path: str | None) -> bool:
+    """Returns True for legal, license, and repository-meta files that are not runnable code."""
+    norm = (file_path or "").replace("\\", "/").strip().lstrip("/").lower()
+    if not norm:
+        return False
+    fname = norm.rsplit("/", 1)[-1]
+    stem = fname.split(".", 1)[0]
+    if stem in _NON_CODE_META_STEMS:
+        return True
+    if fname in (".gitignore", ".gitattributes", ".editorconfig", ".dockerignore"):
+        return True
+    return False
+
+
 async def initial_code_retrieval_node(
     state: IssueSolverState,
     db: Session,
@@ -1891,15 +1931,21 @@ async def initial_code_retrieval_node(
             ext in (state.get("title", "") + " " + (state.get("body", "") or "")).lower()
             for ext in (".yml", ".yaml", "github/workflows", "changelog")
         )
+        issue_mentions_license = "license" in (state.get("title", "") + " " + (state.get("body", "") or "")).lower()
         for rc in rag_chunks:
             fp = (rc.get("file_path") or "").replace("\\", "/").lower()
+            if _is_non_code_metadata_path(fp) and not issue_mentions_license:
+                continue
             if not issue_mentions_meta and (
                 fp.endswith((".yml", ".yaml"))
                 or ".github/workflows/" in fp
                 or "changelog" in fp
             ):
                 rc["relevance_score"] = max(0.05, float(rc.get("relevance_score", 0.5)) - 0.25)
-        collected_chunks.extend(rag_chunks)
+            collected_chunks.append(rc)
+
+    if any(not _is_non_code_metadata_path(c.get("file_path")) for c in collected_chunks):
+        collected_chunks = [c for c in collected_chunks if not _is_non_code_metadata_path(c.get("file_path"))]
 
     collected_chunks, aligned_baselines = await _align_chunks_to_historical_commit(
         collected_chunks=collected_chunks,
@@ -2435,6 +2481,7 @@ async def root_cause_investigation_node(
                 if ch.get("file_path")
                 and (ch.get("source_type") or "code") == "code"
                 and not _is_test_file_path(ch.get("file_path"))
+                and not _is_non_code_metadata_path(ch.get("file_path"))
                 and (ch.get("content") or "").strip()
             ]
             if non_test_code:
@@ -2981,12 +3028,12 @@ async def insufficient_evidence_handler_node(state: IssueSolverState) -> dict[st
     candidate_paths: list[str] = []
     for item in validation.get("ungrounded_citations", []) + list(evidence):
         fp = normalize_file_path(item.get("file_path"))
-        if fp and not _is_test_file_path(fp) and fp not in candidate_paths:
+        if fp and not _is_test_file_path(fp) and not _is_non_code_metadata_path(fp) and fp not in candidate_paths:
             candidate_paths.append(fp)
     for comp in understanding.get("suspected_components") or []:
         if isinstance(comp, str) and ("/" in comp or comp.endswith(".py")):
             norm_comp = normalize_file_path(comp)
-            if norm_comp and norm_comp not in candidate_paths:
+            if norm_comp and not _is_non_code_metadata_path(norm_comp) and norm_comp not in candidate_paths:
                 candidate_paths.append(norm_comp)
 
     primary_target = candidate_paths[0] if candidate_paths else None
@@ -4872,6 +4919,16 @@ async def finalize_output_node(state: IssueSolverState, db: Session) -> dict[str
                 "rationale": "Verify that suggested test reproduces defect and validates remediation",
                 "severity": "medium",
             })
+
+        if not recommendations and (state.get("node_provenance") or {}).get("solution") == "ai" and solution.get("recommended_solution") and not state.get("suppress_ungrounded_components"):
+            rec_title = str(solution.get("recommended_solution")).strip()
+            if rec_title and "suppressed due to ungrounded" not in rec_title.lower():
+                recommendations.append({
+                    "action_type": "implement",
+                    "action_title": rec_title[:160],
+                    "rationale": expl[:400] if expl else "Grounded in verified repository code evidence.",
+                    "severity": "medium",
+                })
 
         if not recommendations:
             recommendations = triage_svc._recommendations(

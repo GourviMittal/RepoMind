@@ -15,7 +15,7 @@ from app.services.architecture.mermaid_validator import (
     sanitize_mermaid_label,
     validate_mermaid_code,
 )
-from app.services.llm_service import LLMService
+from app.services.llm_service import LLMService, extract_json_from_text
 
 
 ALL_DIAGRAM_TYPES = (
@@ -1087,6 +1087,75 @@ def _create_llm_for_mode(provider_mode: str) -> LLMService | None:
         return None
 
 
+def _build_guaranteed_custom_fallback(
+    graph: ArchitectureGraphData,
+    fallback_diag: GeneratedDiagram,
+    title: str,
+    scope_meta: dict[str, Any],
+) -> GeneratedDiagram:
+    """Ensure custom diagram requests never degrade to an unrenderable 1-box stub when nodes exist."""
+    if fallback_diag.validation_status != "unsupported" and fallback_diag.is_valid:
+        return fallback_diag
+
+    if graph.nodes:
+        sys_diag = build_diagram_for_type(
+            graph,
+            diagram_type="system_architecture",
+            title=title,
+            scope=scope_meta,
+            max_nodes=settings.ARCHITECTURE_MAX_NODES_PER_DIAGRAM,
+            is_custom=True,
+        )
+        if sys_diag.validation_status != "unsupported" and sys_diag.is_valid:
+            return sys_diag
+
+        selected = graph.nodes[:20]
+        lines = ["flowchart TD"]
+        mapping: dict[str, str] = {}
+        citations: list[dict[str, Any]] = []
+        for idx, n in enumerate(selected):
+            lbl = sanitize_mermaid_label(n.name, max_len=44)
+            lines.append(f'    {n.mermaid_id}["{lbl}"]')
+            mapping[n.mermaid_id] = n.stable_id
+            if n.file_path and len(citations) < 8:
+                citations.append({
+                    "file_path": n.file_path,
+                    "start_line": n.start_line or 1,
+                    "end_line": n.end_line or n.start_line or 1,
+                    "stable_id": n.stable_id,
+                })
+        selected_ids = {n.stable_id for n in selected}
+        by_sid = {n.stable_id: n for n in selected}
+        edge_count = 0
+        for e in graph.edges:
+            if e.source_node_id in selected_ids and e.target_node_id in selected_ids and e.source_node_id != e.target_node_id:
+                s_mid = by_sid[e.source_node_id].mermaid_id
+                t_mid = by_sid[e.target_node_id].mermaid_id
+                elbl = sanitize_mermaid_label(e.label or e.edge_type, max_len=24)
+                lines.append(f'    {s_mid} -->|"{elbl}"| {t_mid}')
+                edge_count += 1
+                if edge_count >= 25:
+                    break
+        code = "\n".join(lines)
+        return GeneratedDiagram(
+            diagram_type="system_architecture",
+            title=title,
+            description=fallback_diag.description,
+            scope=scope_meta,
+            mermaid_code=code,
+            is_custom=True,
+            is_valid=True,
+            validation_status="valid",
+            validation_errors=[],
+            repair_attempts=0,
+            node_mapping=mapping,
+            citations=citations,
+            provider_info={"provider": "deterministic_graph", "fallback_used": True},
+        )
+
+    return fallback_diag
+
+
 async def generate_custom_diagram(
     graph: ArchitectureGraphData,
     prompt: str,
@@ -1106,6 +1175,7 @@ async def generate_custom_diagram(
         selected_modules=selected_modules,
         selected_files=selected_files,
     )
+    effective_graph = scoped if scoped.nodes else graph
     scope_meta = {
         "type": scope_type,
         "selected_modules": selected_modules or [],
@@ -1116,21 +1186,20 @@ async def generate_custom_diagram(
     title = f"Custom {diagram_type.replace('_', ' ').title()}: {short_prompt}"
 
     fallback_diag = build_diagram_for_type(
-        scoped,
+        effective_graph,
         diagram_type=diagram_type,
         title=title,
         scope=scope_meta,
         max_nodes=settings.ARCHITECTURE_MAX_NODES_PER_DIAGRAM,
         is_custom=True,
     )
-    if fallback_diag.validation_status == "unsupported":
-        return fallback_diag
+    safe_fallback = _build_guaranteed_custom_fallback(effective_graph, fallback_diag, title, scope_meta)
 
     llm = llm_service or _create_llm_for_mode(provider_mode)
-    if llm is None:
-        return fallback_diag
+    if llm is None or not effective_graph.nodes:
+        return safe_fallback
 
-    prioritized = _prioritize_nodes(scoped.nodes, scoped.edges, min(settings.ARCHITECTURE_MAX_NODES_PER_DIAGRAM, 35))
+    prioritized = _prioritize_nodes(effective_graph.nodes, effective_graph.edges, min(settings.ARCHITECTURE_MAX_NODES_PER_DIAGRAM, 35))
     node_lookup = {n.mermaid_id: n.stable_id for n in prioritized}
     name_lookup = {re.sub(r"[^A-Za-z0-9_]", "_", n.name): n.stable_id for n in prioritized}
 
@@ -1141,7 +1210,7 @@ async def generate_custom_diagram(
     prio_ids = {n.stable_id for n in prioritized}
     edges_ctx = "\n".join(
         f"- {e.source_node_id} --[{e.edge_type}:{e.verification_status}:{e.label or ''}]--> {e.target_node_id}"
-        for e in scoped.edges
+        for e in effective_graph.edges
         if e.source_node_id in prio_ids and e.target_node_id in prio_ids and e.edge_type != "contains"
     )[:3000]
 
@@ -1176,8 +1245,13 @@ async def generate_custom_diagram(
             response_format="json",
             trace_id="arch-custom-diagram",
         )
-        parsed = resp.parsed_json or {}
+        parsed = resp.parsed_json or extract_json_from_text(resp.content or "") or {}
         raw_mermaid = str(parsed.get("mermaid_code") or resp.content or "").strip()
+        if raw_mermaid.startswith("{"):
+            nested = extract_json_from_text(raw_mermaid)
+            if isinstance(nested, dict) and nested.get("mermaid_code"):
+                parsed = nested
+                raw_mermaid = str(nested["mermaid_code"]).strip()
         check = validate_mermaid_code(raw_mermaid)
         repairs = 0
         if not check.is_valid:
@@ -1198,14 +1272,14 @@ async def generate_custom_diagram(
                 check = llm_rep
 
         if not check.is_valid:
-            fallback_diag.provider_info = {
+            safe_fallback.provider_info = {
                 "provider": resp.provider,
                 "model": resp.model,
                 "fallback_used": True,
                 "reason": "LLM diagram failed strict Mermaid validation; served verified deterministic diagram.",
                 "llm_errors": check.errors,
             }
-            return fallback_diag
+            return safe_fallback
 
         mapped: dict[str, str] = {}
         for mid, sid in node_lookup.items():
@@ -1215,7 +1289,7 @@ async def generate_custom_diagram(
             if tok and tok in check.sanitized_code:
                 mapped[tok] = sid
         if not mapped:
-            mapped = dict(fallback_diag.node_mapping)
+            mapped = dict(safe_fallback.node_mapping)
 
         return GeneratedDiagram(
             diagram_type=diagram_type,
@@ -1229,7 +1303,7 @@ async def generate_custom_diagram(
             validation_errors=[],
             repair_attempts=repairs,
             node_mapping=mapped,
-            citations=fallback_diag.citations,
+            citations=safe_fallback.citations,
             provider_info={
                 "provider": resp.provider,
                 "model": resp.model,
@@ -1238,9 +1312,9 @@ async def generate_custom_diagram(
             },
         )
     except Exception as exc:
-        fallback_diag.provider_info = {
+        safe_fallback.provider_info = {
             "provider": "deterministic_graph",
             "fallback_used": True,
             "reason": f"LLM generation unavailable ({type(exc).__name__}); served verified deterministic diagram.",
         }
-        return fallback_diag
+        return safe_fallback

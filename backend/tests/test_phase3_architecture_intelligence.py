@@ -916,3 +916,38 @@ def test_phase3_verified_vs_inferred_provenance_distinction():
     assert api_diag.is_valid is True
     assert "-.->" in api_diag.mermaid_code  # Inferred delegation must render dashed!
     assert "-->" in api_diag.mermaid_code   # Verified route->handler must render solid!
+
+
+@pytest.mark.asyncio
+async def test_custom_diagram_succeeds_even_when_deterministic_type_is_unsupported():
+    isolated = {
+        "helpers/math_util.py": "def double(x: int) -> int:\n    return x * 2\n",
+        "helpers/str_util.py": "def trim(s: str) -> str:\n    return s.strip()\n",
+    }
+    graph = build_architecture_graph([extract_file_architecture(p, c) for p, c in isolated.items()])
+    mock_llm = LLMService(
+        primary_provider="mock",
+        mock_response='{"title": "Helper Flow", "description": "Shows utilities", "mermaid_code": "sequenceDiagram\\n    math_util->>str_util: format result"}',
+    )
+    custom = await generate_custom_diagram(
+        graph=graph,
+        prompt="Show helper call sequence",
+        diagram_type="sequence",
+        scope_type="api_layer",  # empty slice falls back cleanly to full repo graph
+        llm_service=mock_llm,
+    )
+    assert custom.is_custom is True
+    assert custom.is_valid is True
+    assert "sequenceDiagram" in custom.mermaid_code
+
+    # Even without LLM, deterministic fallback returns a renderable component diagram rather than unsupported stub
+    no_llm = await generate_custom_diagram(
+        graph=graph,
+        prompt="Show helper overview",
+        diagram_type="database_er",
+        scope_type="database_layer",
+        provider_mode="ollama",
+        llm_service=None,
+    )
+    assert no_llm.is_custom is True
+    assert len(no_llm.mermaid_code.splitlines()) >= 2
